@@ -1,5 +1,10 @@
 package com.cl0de.app.ui.components
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,8 +42,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cl0de.app.BuildConfig
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SSet
 import com.cl0de.app.data.Updater
 import com.cl0de.app.data.Updater.State
 import com.cl0de.app.ui.theme.Oc
@@ -47,16 +50,21 @@ import com.cl0de.app.ui.theme.Oc
 object UpdateUi { val open = mutableStateOf(false) }
 
 /**
- * The update announcer: checks GitHub by itself on launch and on every resume. A fresh version
- * pops up as a dialog with an Install button; the download progress and the system installer
- * run through the sheet below, which is also the manual window opened from "About".
+ * The "Update available" window: checks GitHub by itself on launch and, if there's a new version,
+ * shows it with an Install button, then a download with progress and the system installer.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdateHost() {
     val st by Updater.state.collectAsState()
     var dismissed by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { Updater.autoCheck() }
+    // not only on launch: the app lives in the background for days, so coming back to it checks too
+    val resumeOwner = LocalLifecycleOwner.current
+    DisposableEffect(resumeOwner) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) Updater.autoCheck() }
+        resumeOwner.lifecycle.addObserver(o)
+        onDispose { resumeOwner.lifecycle.removeObserver(o) }
+    }
     val r = when (val s = st) {
         is State.Available -> s.r
         is State.Downloading -> s.r
@@ -64,73 +72,43 @@ fun UpdateHost() {
         is State.Failed -> s.r
         else -> null
     }
-    val ctx = LocalContext.current
-    var allowed by remember { mutableStateOf(Updater.canInstall(ctx)) }
-    val owner = LocalLifecycleOwner.current
-    // every return to the app re-checks for updates (the check itself is unthrottled now) and refreshes the install permission
-    DisposableEffect(owner) {
-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { allowed = Updater.canInstall(ctx); Updater.autoCheck() } }
-        owner.lifecycle.addObserver(o)
-        onDispose { owner.lifecycle.removeObserver(o) }
-    }
-    // A fresh version announces itself as a dialog, on every route (this host lives in the root).
-    // "Later" skips the tag for good, exactly like the sheet's skip below; download and install
-    // progress stay with the sheet, so this dialog only ever shows the Available state and the
-    // two never appear together for the same release.
-    val showDialog = st is State.Available && r != null && r.tag != Graph.prefs.updateSkipped && r.tag != dismissed && !UpdateUi.open.value
-    if (showDialog && r != null) {
-        val dc = Oc.c
-        OcDialog(
-            title = SSet.updateAvailable,
-            onDismiss = { Graph.prefs.updateSkipped = r.tag; dismissed = r.tag },
-            confirmText = if (allowed) SSet.install else SSet.allowInstalls,
-            onConfirm = { if (allowed) Updater.install(ctx, r) else Updater.openInstallPermission(ctx) },
-            dismissText = SSet.later,
-        ) {
-            Column {
-                Txt("v${Updater.current}  →  ${r.name.removePrefix("v").let { "v$it" }}", size = 15.sp, color = dc.textDim)
-                if (!allowed) {
-                    Spacer(Modifier.height(10.dp))
-                    Txt(SSet.androidAsksInstall, size = 14.sp, color = dc.textDim, lineHeight = 20.sp)
-                }
-                if (r.notes.isNotBlank()) {
-                    Spacer(Modifier.height(14.dp))
-                    Box(Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(dc.surfaceHigh).verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        Txt(r.notes.replace("**", "").replace(Regex("(?m)^- "), "•  ").trim(), size = 14.sp, lineHeight = 20.sp)
-                    }
-                }
-                if (BuildConfig.DEBUG) {
-                    Spacer(Modifier.height(10.dp))
-                    Txt(SSet.testBuildNote, size = 13.sp, color = dc.textDim)
-                }
-            }
-        }
+    // the window pops up by itself only for a new version that wasn't skipped or dismissed
+    val auto = r != null && r.tag != Graph.prefs.updateSkipped && r.tag != dismissed
+    // closed with "Later": a small bar at the top stays, one tap opens the window again
+    if (!UpdateUi.open.value && !auto) {
+        if (r != null && st is State.Available && r.tag != Graph.prefs.updateSkipped) UpdateBar(r) { UpdateUi.open.value = true }
+        else { WhatsNewHost(); OcNotice() }
         return
     }
-    // the sheet pops up by itself only for an in-flight or failed install (Available belongs to the dialog),
-    // and only for a version that wasn't skipped or dismissed
-    val auto = r != null && (st is State.Downloading || st is State.Installing || st is State.Failed) && r.tag != Graph.prefs.updateSkipped && r.tag != dismissed
-    if (!UpdateUi.open.value && !auto) return
     if (UpdateUi.open.value && st is State.Idle) LaunchedEffect(Unit) { Updater.check() }
 
     val c = Oc.c
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val ctx = LocalContext.current
+    var allowed by remember { mutableStateOf(Updater.canInstall(ctx)) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) allowed = Updater.canInstall(ctx) }
+        owner.lifecycle.addObserver(o)
+        onDispose { owner.lifecycle.removeObserver(o) }
+    }
     fun close() { UpdateUi.open.value = false; if (r != null) dismissed = r.tag }
 
-    ModalBottomSheet(onDismissRequest = ::close, sheetState = sheet, containerColor = c.surface, dragHandle = null, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 24.dp)) {
+    MagnetSheet(onDismiss = ::close, half = false, color = c.surface, corner = 28.dp, handle = false) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) {
             Txt(
                 when (st) {
-                    is State.Checking, is State.Idle -> SSet.checkingForUpdates
-                    is State.UpToDate -> SSet.upToDate
-                    is State.Failed -> SSet.updateDidntGoThrough
-                    else -> SSet.updateAvailable
+                    is State.Checking, is State.Idle -> "Checking for updates…"
+                    is State.UpToDate -> "You're up to date"
+                    is State.Failed -> if (r == null) "Couldn't check for updates" else "Update didn't go through"
+                    else -> "Update available"
                 },
                 size = 22.sp, weight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(6.dp))
             Txt(
-                if (r != null) "v${Updater.current}  →  ${r.name.removePrefix("v").let { "v$it" }}" else SSet.newestVersion(Updater.current),
+                if (r != null) "v${Updater.current}  →  ${r.name.removePrefix("v").let { "v$it" }}"
+                else if (st is State.Failed) "You have v${Updater.current}. GitHub didn't answer, so it's not known yet if there is a newer one."
+                else "v${Updater.current} is the newest version on GitHub.",
                 size = 15.sp, color = c.textDim,
             )
             if (r != null && r.notes.isNotBlank() && st !is State.Failed) {
@@ -139,10 +117,18 @@ fun UpdateHost() {
                     Txt(r.notes.replace("**", "").replace(Regex("(?m)^- "), "•  ").trim(), size = 14.sp, lineHeight = 20.sp)
                 }
             }
-            (st as? State.Failed)?.let { Spacer(Modifier.height(12.dp)); Txt(it.message, size = 14.sp, color = c.danger, lineHeight = 20.sp) }
+            // the cause as a quiet line with a mark, not red text
+            (st as? State.Failed)?.let {
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceHigh).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(c.warn))
+                    Spacer(Modifier.width(12.dp))
+                    Txt(it.message, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+                }
+            }
             if (BuildConfig.DEBUG && r != null) {
                 Spacer(Modifier.height(10.dp))
-                Txt(SSet.testBuildNote, size = 13.sp, color = c.textDim)
+                Txt("This is a test build: the release app installs next to it.", size = 13.sp, color = c.textDim)
             }
             Spacer(Modifier.height(20.dp))
             when (val s = st) {
@@ -151,24 +137,170 @@ fun UpdateHost() {
                         Box(Modifier.fillMaxWidth(s.progress.coerceIn(0.02f, 1f)).height(6.dp).clip(CircleShape).background(c.accent))
                     }
                     Spacer(Modifier.height(10.dp))
-                    Txt(SSet.downloadingPct((s.progress * 100).toInt()) + if (s.r.size > 0) "  ·  ${s.r.size / 1_048_576} MB" else "", size = 14.sp, color = c.textDim)
+                    Txt("Downloading… ${(s.progress * 100).toInt()}%" + if (s.r.size > 0) ", ${s.r.size / 1_048_576} MB" else "", size = 14.sp, color = c.textDim)
                 }
-                is State.Installing -> Txt(SSet.openingInstaller, size = 14.sp, color = c.textDim)
-                is State.Available, is State.Failed -> if (r == null) Pill(SSet.tryAgain, { Updater.check() }, Modifier.fillMaxWidth())
+                is State.Installing -> Txt("Opening the installer…", size = 14.sp, color = c.textDim)
+                is State.Available, is State.Failed -> if (r == null) Pill("Try again", { Updater.check() }, Modifier.fillMaxWidth())
                     else if (!allowed) {
-                        Txt(SSet.androidAsksInstall, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+                        Txt("Android asks once to let OpenCode install updates.", size = 14.sp, color = c.textDim, lineHeight = 20.sp)
                         Spacer(Modifier.height(12.dp))
-                        Pill(SSet.allowInstalls, { Updater.openInstallPermission(ctx) }, Modifier.fillMaxWidth())
-                    } else Pill(if (s is State.Failed) SSet.tryAgain else SSet.install, { Updater.install(ctx, r) }, Modifier.fillMaxWidth())
-                else -> Pill(S.close, ::close, Modifier.fillMaxWidth(), filled = false)
+                        Pill("Allow installs", { Updater.openInstallPermission(ctx) }, Modifier.fillMaxWidth())
+                    } else Pill(if (s is State.Failed) "Try again" else "Install", { Updater.install(ctx, r) }, Modifier.fillMaxWidth())
+                else -> Pill("Close", ::close, Modifier.fillMaxWidth(), filled = false)
             }
             if (r != null && (st is State.Available || st is State.Failed)) {
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Txt(SSet.skipThisVersion, Modifier.clip(CircleShape).tap(scale = 1f) { Graph.prefs.updateSkipped = r.tag; close() }.padding(vertical = 12.dp), size = 15.sp, color = c.textDim)
-                    Txt(SSet.later, Modifier.clip(CircleShape).tap(scale = 1f, onClick = ::close).padding(vertical = 12.dp), size = 15.sp, color = c.text)
+                    Txt("Skip this version", Modifier.clip(CircleShape).tap(scale = 1f) { Graph.prefs.updateSkipped = r.tag; close() }.padding(vertical = 12.dp), size = 15.sp, color = c.textDim)
+                    Txt("Later", Modifier.clip(CircleShape).tap(scale = 1f, onClick = ::close).padding(vertical = 12.dp), size = 15.sp, color = c.text)
                 }
             }
+        }
+    }
+}
+
+/** "v… is out — Update": a quiet bar under the status bar while an update waits. */
+@Composable
+private fun UpdateBar(r: com.cl0de.app.data.Updater.Release, onOpen: () -> Unit) {
+    val c = Oc.c
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 52.dp), contentAlignment = Alignment.TopCenter) {
+        Row(
+            Modifier.clip(CircleShape).background(c.surfaceHigh).border(1.dp, c.border, CircleShape).tap(scale = 0.96f, onClick = onOpen).padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(c.accent))
+            Spacer(Modifier.width(10.dp))
+            Txt("${r.name.removePrefix("v").let { "v$it" }} is out", size = 14.sp) // i18n-ignore
+            Spacer(Modifier.width(10.dp))
+            Txt("Update", size = 14.sp, color = c.accent, weight = FontWeight.Medium)
+        }
+    }
+}
+
+/**
+ * After an update: "Updated to v…" with what's new in it, once per version. The lines come from
+ * [WhatsNew]; a version without lines shows nothing.
+ */
+@Composable
+private fun WhatsNewHost() {
+    val p = Graph.prefs
+    val now = Updater.current
+    if (WhatsNewUi.open) {
+        val (v, f) = WhatsNewFeatures.byVersion.entries.first().let { it.key to it.value }
+        return WhatsNewPage(v, f) { WhatsNewUi.open = false }
+    }
+    if (!p.onboarded || p.seenVersion == now) return
+    // the old Cl0de look gets the old card that offers the new design; everyone else the full page
+    val features = WhatsNewFeatures.byVersion[now]
+    if (features != null && !(p.seenVersion.isNotEmpty() && !p.designOffered)) return WhatsNewPage(now, features) { p.seenVersion = now }
+    val lines = WhatsNew.notes[now]
+    if (lines.isNullOrEmpty()) { LaunchedEffect(now) { p.seenVersion = now }; return }
+    // someone who had the old Cl0de keeps it until they say "Try it" on the card
+    val offer = p.seenVersion.isNotEmpty() && !p.designOffered && now.startsWith("0.0.3")
+    LaunchedEffect(offer) { if (offer && p.edition == "cloud") p.cloudStyle = "classic" }
+    UpdateCard(now, lines, offer) { p.designOffered = true; p.seenVersion = now }
+}
+
+/** What each version brought, said simply. The newest goes on top; add a line per feature when it lands. */
+object WhatsNew {
+    val notes: Map<String, List<String>> = mapOf(
+        "0.0.3 beta-6" to listOf(
+            "Change a provider's address or key in place: tap it in Providers",
+            "Old chats with big files open again instead of closing the app",
+            "Disconnecting a provider is instant",
+            "The model menu fills in by itself once the server is up",
+            "A slow phone's server is no longer restarted over and over",
+        ),
+        "0.0.3 beta-5" to listOf(
+            "A simpler model picker: just the names. Hold one to pin it to the top",
+            "On tablets and in landscape the chat list stays beside the chat",
+            "Your own instructions in sets you can switch, import and share",
+            "Signing in with the new OpenCode keys works again",
+            "Indonesian",
+        ),
+        "0.0.3 beta-2" to listOf(
+            "Pages and pictures in Artifacts run right away, the code and more are in ⋮",
+            "Providers show their own icons: Claude, OpenAI, Gemini, Ollama and others",
+            "Much more of the app in Portuguese and Russian, notifications too",
+            "Updates are found sooner: the app checks when you come back to it",
+            "A task cut off by a stopped server can continue by itself (Server settings)",
+        ),
+        "0.0.3 beta-1" to listOf(
+            "A new look in the almost style: paper colors, bigger menus and settings, calm animations",
+            "Charts and pictures right in a reply: ask for a graph or a drawing",
+            "Long replies split into cards at each heading, toggle it in the chat's menu",
+            "The agent's question pops up like in Claude, with a mic for your own answer",
+            "A smoother input: sizes like in Claude, the keyboard always comes up",
+            "Brazilian Portuguese",
+            "Files the agent wrote show up in Artifacts even without git",
+        ),
+        "0.0.2 beta-5" to listOf(
+            "Signing in to OpenCode no longer drops you back to the start on Xiaomi and other phones",
+            "A long model name no longer shrinks the send button",
+        ),
+        "0.0.2 beta-4" to listOf(
+            "Go limits come from opencode.ai: the same percents as the console",
+            "Sending is smooth: no jumps with text or pictures, the reply types out evenly",
+            "Your message goes to the top with room below for the reply, like in Claude",
+            "Space used in Local server: see where it went and free it up",
+            "The agent knows your time zone",
+            "New look: Alternative Claude",
+        ),
+        "0.0.2 beta-3" to listOf(
+            "Major bug fix: error 413 with Pollinations, crashes, the input hiding a draft",
+            "Tabs at the bottom, chats grouped by day, state or folder, a small + menu",
+            "A Files button under a reply; folder and branch above the input in code chats",
+            "Hold the mic to dictate; code wrap, + and − in changes, text size",
+            "Your own server, agent editing, profiles, integrations, plots, edit or undo a message",
+            "All of it is in Settings → Layout, each one can be turned off",
+        ),
+        "0.0.2 beta-2" to listOf(
+            "New look: a night sky with pixel clouds, and a new launch screen",
+            "Menus and windows open right where you tap, as floating cards",
+            "The input has a thin frame and one button, grows smoothly and keeps a draft in every chat",
+            "Code in replies: line numbers, highlighting, copy, save and preview",
+            "Search finds words inside messages, whatever the letter case",
+            "A deleted chat can be brought back, and errors say what to do",
+            "Fixed: the \"OK\" error and the used-up free limit with GitHub Copilot, broken replies from GPT-OSS",
+            "The chat stays where you left it when you scroll up a little",
+        ),
+        "0.0.2 beta-1" to listOf(
+            "Chats and memory move between the phone and the computer by themselves when you're home",
+            "Remember this? cards: the agent offers what it heard about you, you decide",
+            "Sub-agents work as a team: add them in the model picker and in +, they know the whole conversation",
+            "Memory as a graph, plus import and export (a memory zip from Claude works too)",
+            "Photos, videos and audio from the agent show as small tiles; code and headings look like in Claude",
+            "OpenCode updates itself, and you can go back to the previous version in Server settings",
+            "A dot on the menu breathes while the agent works and turns blue when the task is done",
+            "Russian and English, voice talk with the cloud, a task timeline and limit warnings",
+            "Settings and every section are in every look now",
+        ),
+        "0.0.1 beta-5" to listOf(
+            "The app speaks Russian and English: pick it in Settings → Language",
+            "Sub-agents right in the model picker and in +: name them, give each a role and a model",
+            "Memory as a graph, plus import and export (a memory zip from Claude works too)",
+            "New games with the cloud: Catch the rain, Cups and Echo",
+            "A button to jump down in a chat, and a bar when an update is out",
+        ),
+    )
+}
+
+
+/** "OpenCode updated to …" for a few seconds after the server switched to a new build. */
+@Composable
+private fun OcNotice() {
+    val p = Graph.prefs
+    if (p.ocNotice.isBlank()) return
+    val c = Oc.c
+    LaunchedEffect(p.ocNotice) { kotlinx.coroutines.delay(8000); p.ocNotice = "" }
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 52.dp), contentAlignment = Alignment.TopCenter) {
+        Row(
+            Modifier.clip(CircleShape).background(c.surfaceHigh).border(1.dp, c.border, CircleShape).tap(scale = 0.96f) { p.ocNotice = "" }.padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(c.ok))
+            Spacer(Modifier.width(10.dp))
+            Txt("OpenCode updated to ${p.ocNotice}", size = 14.sp)
         }
     }
 }

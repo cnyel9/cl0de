@@ -1,5 +1,6 @@
 package com.cl0de.app.ui.components
 
+import com.cl0de.app.ui.openIn
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -52,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.cl0de.app.Graph
-import com.cl0de.app.data.SChat
 import com.cl0de.app.ui.theme.Ic
 import com.cl0de.app.ui.theme.Oc
 import coil3.compose.AsyncImage
@@ -78,9 +79,43 @@ object OutFiles {
     fun find(text: String): List<File> {
         if (Graph.devices.isRemote || '/' !in text) return emptyList()
         val paths = LinkedHashSet<String>()
-        listOf(linkRe, tickRe, lineRe).forEach { re -> re.findAll(text).forEach { paths.add(it.groupValues[1].trimEnd('.', ',', ';', ':')) } }
+        linkRe.findAll(text).forEach { paths.add(it.groupValues[1].trimEnd('.', ',', ';', ':')) }
+        // a path merely named in the text (`/tmp/mkchart.py`, a tool like rsvg-convert) is the agent's own work,
+        // not something for the user: only handouts and what is in the outbox get a card
+        listOf(tickRe, lineRe).forEach { re -> re.findAll(text).forEach { m ->
+            val p = m.groupValues[1].trimEnd('.', ',', ';', ':')
+            if (p.startsWith("$OUTBOX/") || (p.startsWith(com.cl0de.app.data.CHAT_DIR + "/") && "/outbox/" in p) || p.substringAfterLast('/').substringAfterLast('.', "").lowercase() in handout) paths.add(p)
+        } }
         return paths.mapNotNull { host(it) }.distinctBy { it.path }.take(8)
     }
+
+    /**
+     * Remote Control: paths in the reply to files on the computer. Only ones with an extension (not folders);
+     * whether they exist is checked when the card is shown, through the server.
+     */
+    fun findRemote(text: String): List<String> {
+        if (!Graph.devices.isRemote || '/' !in text) return emptyList()
+        val paths = LinkedHashSet<String>()
+        listOf(linkRe, tickRe, lineRe).forEach { re -> re.findAll(text).forEach { paths.add(it.groupValues[1].trimEnd('.', ',', ';', ':')) } }
+        return paths.filter { p -> p.substringAfterLast('/').let { '.' in it && !it.endsWith('.') } && !p.contains("..") }.take(8)
+    }
+
+    /** Kinds of files that are things for the user to look at, not source code the agent edits. */
+    val handout = setOf(
+        "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "mp3", "wav", "ogg", "flac", "m4a", "mp4", "webm", "mov",
+        "zip", "tar", "gz", "7z", "apk", "docx", "xlsx", "pptx", "odt", "ods", "csv", "epub", "html", "txt", "md",
+    )
+
+    /** Files the agent made with its write tool (handouts only), as `path` lines for [find]. */
+    fun written(parts: List<kotlinx.serialization.json.JsonObject>): String = parts.mapNotNull { p ->
+        val tool = (p["tool"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        if (tool != "write" && tool != "edit" && tool != "multiedit") return@mapNotNull null
+        val path = ((p["state"] as? kotlinx.serialization.json.JsonObject)?.get("input") as? kotlinx.serialization.json.JsonObject)
+            ?.get("filePath")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } ?: return@mapNotNull null
+        // a page is worth showing again after every change to it, other files only when they are new
+        if (tool != "write" && !path.endsWith(".html", true)) return@mapNotNull null
+        path.takeIf { it.startsWith("/") && it.substringAfterLast('.').lowercase() in handout && !it.substringAfterLast('/').startsWith("README", true) }
+    }.distinct().joinToString("\n") { "`$it`" }
 
     /** Guest path → host file, only if it's a regular file inside the environment. */
     fun host(guest: String): File? {
@@ -99,26 +134,43 @@ object OutFiles {
     fun open(ctx: Context, f: File) {
         val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri(ctx, f), mime(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { ctx.startActivity(Intent.createChooser(i, f.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { Graph.chats.toasts.tryEmit(SChat.noAppCanOpen(f.name)) }
+            .onFailure { Graph.chats.toasts.tryEmit("No app can open ${f.name}") }
     }
 
     fun share(ctx: Context, f: File) {
         val i = Intent(Intent.ACTION_SEND).setType(mime(f)).putExtra(Intent.EXTRA_STREAM, uri(ctx, f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.openIn(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    /** A copy in Downloads/OpenCode, where the file manager, player and gallery can see it. */
+    enum class Saving { Busy, Done }
+    /** What happened to each file's copy in Downloads, shared by the card, the viewer and the menu. */
+    val saving = androidx.compose.runtime.mutableStateMapOf<String, Saving>()
+
+    /**
+     * A copy in Downloads/OpenCode, where the file manager, player and gallery can see it. The button shows it's
+     * saving the moment it's tapped and a check once done: before, the note came a moment late and people tapped
+     * again, getting the same file two or three times.
+     */
     suspend fun save(ctx: Context, f: File) = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < 29) { withContext(Dispatchers.Main) { share(ctx, f) }; return@withContext }
+        val key = f.absolutePath
+        when (saving[key]) {
+            Saving.Busy -> return@withContext
+            Saving.Done -> { Graph.chats.toasts.tryEmit("Already saved: ${f.name}"); return@withContext }
+            null -> saving[key] = Saving.Busy
+        }
+        try { copyToDownloads(ctx, f); saving[key] = Saving.Done } catch (e: Exception) { saving.remove(key); throw e }
+    }
+
+    private fun copyToDownloads(ctx: Context, f: File) {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, f.name)
             put(MediaStore.Downloads.MIME_TYPE, mime(f))
             put(MediaStore.Downloads.RELATIVE_PATH, "Download/OpenCode")
         }
-        val u = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-        if (u == null) { Graph.chats.toasts.tryEmit(SChat.couldNotSave(f.name)); return@withContext }
+        val u = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Could not save ${f.name}")
         ctx.contentResolver.openOutputStream(u)?.use { out -> f.inputStream().use { it.copyTo(out) } }
-        Graph.chats.toasts.tryEmit(SChat.savedToDownloads)
+        Graph.chats.toasts.tryEmit("Saved ${f.name} to Download/OpenCode")
     }
 
     fun human(b: Long) = com.cl0de.app.data.Attachments.human(b)
@@ -143,15 +195,117 @@ private object Player {
                 prepare(); start()
             }
             path = f.path; playing = true
-        }.onFailure { Graph.chats.toasts.tryEmit(SChat.cantPlay(f.name)) }
+        }.onFailure { Graph.chats.toasts.tryEmit("Can't play ${f.name}") }
     }
 
     fun stop() { mp?.release(); mp = null; path = null; playing = false }
 }
 
+/**
+ * What the agent sends: pictures, videos and audio as small square tiles in a row (like Claude's
+ * app shows a picture), a tap opens it; other files as cards. Long press: save or share.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun FileCards(files: List<File>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { files.forEach { FileCard(it) } }
+fun FileCards(files: List<File>, sessionId: String? = null, ready: Boolean = true) {
+    val (media, rest) = files.partition { OutFiles.mime(it).let { m -> m.startsWith("image/") || m.startsWith("video/") || m.startsWith("audio/") } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (media.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            media.forEach { MediaTile(it) }
+        }
+        rest.forEach { if (it.extension.lowercase() in setOf("html", "htm")) SiteCard(it, sessionId, ready) else FileCard(it) }
+    }
+}
+
+/** Side of a media tile: the size Claude's app shows a picture at. */
+val TILE = 108.dp
+
+@Composable
+fun MediaTile(f: File) {
+    val c = Oc.c
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val m = OutFiles.mime(f)
+    var menu by remember { mutableStateOf(false) }
+    val shape = Oc.round(18.dp)
+    val audio = m.startsWith("audio/")
+    val playing = audio && Player.path == f.path && Player.playing
+    if (audio) DisposableEffect(f.path) { onDispose { if (Player.path == f.path) Player.stop() } }
+    Box(
+        Modifier.size(TILE).clip(shape).background(c.surface).border(1.dp, c.border, shape)
+            .tap(scale = 0.96f, onLongClick = { menu = true }) { if (audio) Player.toggle(f) else FileView.open(ViewSrc.Local(f)) },
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            m.startsWith("image/") -> AsyncImage(f, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            m.startsWith("video/") -> {
+                val frame by produceState<Bitmap?>(null, f.path) {
+                    value = withContext(Dispatchers.IO) { retriever(f.path) { r -> if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 320) else r.getFrameAtTime(500_000) } }
+                }
+                Box(Modifier.fillMaxSize().background(Color.Black))
+                frame?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xAA000000)), contentAlignment = Alignment.Center) { Ico(Ic.Play, tint = Color.White, size = 18.dp) }
+            }
+            else -> {
+                // audio: a few bars like a waveform, the play button over them, the name under
+                var progress by remember { mutableFloatStateOf(0f) }
+                LaunchedEffect(playing) { while (playing) { Player.mp?.let { if (it.duration > 0) progress = it.currentPosition.toFloat() / it.duration }; delay(120) } }
+                val bars = remember(f.name) { List(14) { i -> 0.25f + ((f.name.hashCode() shr (i % 16)) and 7) / 10f } }
+                Canvas(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 30.dp)) {
+                    val w = size.width / (bars.size * 2 - 1)
+                    bars.forEachIndexed { i, h ->
+                        val bh = size.height * h.coerceAtMost(1f)
+                        val done = playing && i.toFloat() / bars.size < progress
+                        drawRoundRect(if (done) c.text else c.textDim.copy(alpha = 0.5f), Offset(i * 2 * w, (size.height - bh) / 2), Size(w, bh), CornerRadius(w / 2))
+                    }
+                }
+                Box(Modifier.size(36.dp).clip(CircleShape).background(c.text), contentAlignment = Alignment.Center) { Ico(if (playing) Ic.Pause else Ic.Play, tint = c.bg, size = 18.dp) }
+                Txt(f.nameWithoutExtension, size = 11.sp, color = c.textDim, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 7.dp))
+            }
+        }
+        if (menu) FloatMenu({ menu = false }, listOf(
+            FloatItem("Save to Downloads", com.cl0de.app.ui.theme.Ic.Download) { scope.launch { runCatching { OutFiles.save(ctx, f) }.onFailure { Graph.chats.toasts.tryEmit(it.message ?: "Could not save") } } },
+            FloatItem("Share", com.cl0de.app.ui.theme.Ic.Share) { OutFiles.share(ctx, f) },
+        ))
+    }
+}
+
+/**
+ * The file's kind as a small square with its extension in mono ("PDF", "KT"), not a generic page icon:
+ * the same in what you send, what the agent sends and the cards under a reply.
+ */
+@Composable
+fun ExtBadge(name: String, size: androidx.compose.ui.unit.Dp = 40.dp) {
+    val c = Oc.c
+    val ext = name.substringAfterLast('.', "").take(4).uppercase()
+    Box(Modifier.size(size).clip(Oc.round(10.dp)).background(c.surfaceHigh), contentAlignment = Alignment.Center) {
+        if (ext.isBlank()) Ico(Ic.File, tint = c.textDim, size = size * 0.5f)
+        else Txt(ext, size = if (ext.length > 3) 10.sp else 11.sp, color = c.textDim, weight = FontWeight.Medium, family = Oc.mono, raw = true, maxLines = 1)
+    }
+}
+
+/**
+ * A file in a message, yours or the agent's: a flat card with a hairline, the kind on the left, the name
+ * and "PDF, 1.2 MB" under it. A tap opens it in the app's viewer (when there is something to open).
+ */
+@Composable
+fun FileChip(name: String, size: Long?, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val c = Oc.c
+    val shape = Oc.round(16.dp)
+    val kind = name.substringAfterLast('.', "").uppercase().ifBlank { "FILE" } // i18n-ignore
+    Row(
+        modifier.widthIn(min = 180.dp, max = 300.dp).clip(shape).background(c.surface).border(1.dp, c.border, shape)
+            .then(if (onClick != null) Modifier.tap(scale = 0.98f, onClick = onClick) else Modifier)
+            .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExtBadge(name)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f, fill = false)) {
+            Txt(name, size = 15.sp, weight = FontWeight.Medium, maxLines = 1, raw = true)
+            Txt(listOfNotNull(kind, size?.let { OutFiles.human(it) }).joinToString(", "), size = 13.sp, color = c.textDim, maxLines = 1, raw = true)
+        }
+    }
 }
 
 @Composable
@@ -177,7 +331,7 @@ private fun Actions(f: File) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val c = Oc.c
     Row {
-        IconBtn(Ic.Download, { scope.launch { runCatching { OutFiles.save(ctx, f) } } }, size = 38.dp, iconSize = 19.dp, tint = c.textDim)
+        SaveBtn(f, size = 38.dp, iconSize = 19.dp, tint = c.textDim)
         IconBtn(Ic.Share, { OutFiles.share(ctx, f) }, size = 38.dp, iconSize = 19.dp, tint = c.textDim)
     }
 }
@@ -195,19 +349,17 @@ private fun PlainCard(f: File, mime: String) {
     val c = Oc.c
     val ctx = LocalContext.current
     CardFrame {
-        Row(Modifier.tap(onClick = { OutFiles.open(ctx, f) }).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(Oc.round(10.dp)).background(c.surfaceHigh), contentAlignment = Alignment.Center) {
-                Ico(if (mime.contains("zip") || mime.contains("tar") || mime.contains("compressed")) Ic.Archive else Ic.File, tint = c.textDim, size = 20.dp)
-            }
+        Row(Modifier.tap(onClick = { FileView.open(ViewSrc.Local(f)) }).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ExtBadge(f.name)
             Spacer(Modifier.width(12.dp))
-            TitleBlock(f, f.extension.uppercase().ifBlank { SChat.fileFallback } + " · " + OutFiles.human(f.length()), Modifier.weight(1f))
+            TitleBlock(f, f.extension.uppercase().ifBlank { "FILE" } + ", " + OutFiles.human(f.length()), Modifier.weight(1f))
             Actions(f)
         }
     }
 }
 
 @Composable
-private fun AudioCard(f: File) {
+internal fun AudioCard(f: File) {
     val c = Oc.c
     val active = Player.path == f.path
     val playing = active && Player.playing
@@ -244,7 +396,7 @@ private fun AudioCard(f: File) {
                     drawRoundRect(c.text, Offset(0f, y - 2.dp.toPx()), Size(size.width * (if (active) progress else 0f), 4.dp.toPx()), CornerRadius(2.dp.toPx()))
                 }
                 Txt(
-                    (if (active && dur > 0) time((progress * dur).toInt()) + " / " else "") + (if (dur > 0) time(dur) else f.extension.uppercase()) + " · " + OutFiles.human(f.length()),
+                    (if (active && dur > 0) time((progress * dur).toInt()) + " / " else "") + (if (dur > 0) time(dur) else f.extension.uppercase()) + ", " + OutFiles.human(f.length()),
                     size = 12.sp, color = c.textDim,
                 )
             }
@@ -264,12 +416,12 @@ private fun VideoCard(f: File) {
     }
     CardFrame {
         Column {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).tap(onClick = { OutFiles.open(ctx, f) }), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).tap(onClick = { FileView.open(ViewSrc.Local(f)) }), contentAlignment = Alignment.Center) {
                 frame?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = ContentScale.Crop) }
                 Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xCC000000)), contentAlignment = Alignment.Center) { Ico(Ic.Play, tint = Color.White, size = 24.dp) }
             }
             Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TitleBlock(f, SChat.videoSub(OutFiles.human(f.length())), Modifier.weight(1f))
+                TitleBlock(f, "Video, " + OutFiles.human(f.length()), Modifier.weight(1f))
                 Actions(f)
             }
         }
@@ -281,9 +433,9 @@ private fun ImageCard(f: File) {
     val ctx = LocalContext.current
     CardFrame {
         Column {
-            AsyncImage(f, null, Modifier.fillMaxWidth().heightInImage().tap(onClick = { OutFiles.open(ctx, f) }), contentScale = ContentScale.Crop)
+            AsyncImage(f, null, Modifier.fillMaxWidth().heightInImage().tap(onClick = { FileView.open(ViewSrc.Local(f)) }), contentScale = ContentScale.Crop)
             Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TitleBlock(f, SChat.imageSub(OutFiles.human(f.length())), Modifier.weight(1f))
+                TitleBlock(f, "Image, " + OutFiles.human(f.length()), Modifier.weight(1f))
                 Actions(f)
             }
         }
@@ -295,4 +447,67 @@ private fun Modifier.heightInImage() = this.then(Modifier.heightIn(max = 320.dp)
 private inline fun <T> retriever(path: String, block: (MediaMetadataRetriever) -> T): T? {
     val r = MediaMetadataRetriever()
     return try { r.setDataSource(path); block(r) } catch (_: Exception) { null } finally { runCatching { r.release() } }
+}
+
+/** Files on the computer the phone drives, fetched once and kept for the viewer (a few MB at most). */
+object RemoteFiles {
+    private val cache = object : LinkedHashMap<String, kotlinx.serialization.json.JsonObject>(16, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, kotlinx.serialization.json.JsonObject>) = size > 12
+    }
+    private val missing = HashSet<String>()
+
+    suspend fun get(path: String, directory: String?): kotlinx.serialization.json.JsonObject? {
+        val k = "$directory|$path"
+        synchronized(cache) { cache[k]?.let { return it }; if (k in missing) return null }
+        val o = runCatching { Graph.api.fileContent(path, directory) }.getOrNull()
+        synchronized(cache) { if (o != null && (o["content"]?.toString()?.length ?: 0) < 8_000_000) cache[k] = o else if (o == null) missing.add(k) }
+        return o
+    }
+}
+
+/** Cards for files on the computer (Remote Control): a name and size; a tap opens it in the viewer. */
+@Composable
+fun RemoteFileCards(paths: List<String>, directory: String?) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        paths.forEach { p ->
+            val info by produceState<kotlinx.serialization.json.JsonObject?>(null, p, directory) { value = RemoteFiles.get(p, directory) }
+            info?.let { o -> RemoteCard(p, directory, o) }
+        }
+    }
+}
+
+@Composable
+private fun RemoteCard(path: String, directory: String?, o: kotlinx.serialization.json.JsonObject) {
+    val c = Oc.c
+    val name = path.substringAfterLast('/')
+    val content = (o["content"] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+    val binary = (o["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "binary"
+    val size = if (binary) content.length * 3L / 4 else content.toByteArray().size.toLong()
+    CardFrame {
+        Row(Modifier.tap(onClick = { FileView.open(ViewSrc.Remote(path, directory)) }).padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(Oc.round(10.dp)).background(c.surfaceHigh), contentAlignment = Alignment.Center) { Ico(Ic.Laptop, tint = c.textDim, size = 20.dp) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Txt(name, size = 15.sp, weight = FontWeight.Medium, maxLines = 1)
+                Txt(name.substringAfterLast('.').uppercase() + ", " + OutFiles.human(size) + ", on the computer", size = 13.sp, color = c.textDim, maxLines = 1) // i18n-ignore
+            }
+        }
+    }
+}
+
+/**
+ * Save to Downloads: the arrow, a small ring the moment it's tapped (further taps do nothing), then a check that
+ * stays, so it's clear which files are already saved.
+ */
+@Composable
+internal fun SaveBtn(f: File, size: androidx.compose.ui.unit.Dp, iconSize: androidx.compose.ui.unit.Dp, tint: androidx.compose.ui.graphics.Color) {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val st = OutFiles.saving[f.absolutePath]
+    if (st == OutFiles.Saving.Busy) Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(iconSize - 2.dp), color = tint, strokeWidth = 2.dp)
+    }
+    else IconBtn(if (st == OutFiles.Saving.Done) Ic.Check else Ic.Download, {
+        scope.launch { runCatching { OutFiles.save(ctx, f) }.onFailure { Graph.chats.toasts.tryEmit(it.message ?: "Could not save") } }
+    }, size = size, iconSize = iconSize, tint = if (st == OutFiles.Saving.Done) Oc.c.text else tint)
 }

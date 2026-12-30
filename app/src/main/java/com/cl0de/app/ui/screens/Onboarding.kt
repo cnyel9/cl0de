@@ -1,5 +1,10 @@
 package com.cl0de.app.ui.screens
 
+import com.cl0de.app.ui.openIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.animateContentSize
+import com.cl0de.app.ui.theme.Mo
+
 import com.cl0de.app.ui.theme.screenBackdrop
 import android.Manifest
 import android.content.Intent
@@ -20,7 +25,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +39,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -60,13 +63,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.Text
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,97 +73,92 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SMisc
 import com.cl0de.app.runtime.RuntimeState
 import com.cl0de.app.ui.components.Heading
 import com.cl0de.app.ui.components.Ico
 import com.cl0de.app.ui.components.OcSwitch
-import com.cl0de.app.ui.components.PixelWordmark
 import com.cl0de.app.ui.components.Txt
 import com.cl0de.app.ui.components.tap
-import com.cl0de.app.ui.theme.AppIcons
 import com.cl0de.app.ui.theme.Ic
-import com.cl0de.app.ui.theme.Looks
 import com.cl0de.app.ui.theme.Oc
 import kotlinx.coroutines.launch
 
 /*
- * First launch. While the person gets to know the app, the environment (Ubuntu + OpenCode) installs in the background,
- * so by the last step everything is usually ready. First the Cl0de mascot shows how things
- * work here (five screens), then: about you and memory → your settings → permissions → account. On Start
- * the cloud calls you "into its environment" and pulls you in, through its eye straight to the home screen.
+ * First launch, as calm as Claude's: welcome, your name, what it may use, an account. While the person reads,
+ * the environment (Ubuntu + OpenCode) installs in the background, so by the last step it is usually ready.
+ * Theme, icon and the cloud's habits are not asked: the defaults are good and all of it is in Settings.
+ * On Start the cloud calls you "into its environment" and pulls you in, through its eye straight to the home screen.
  */
 
-private val STEPS = listOf("Hi", "Chat", "Computer", "Team", "Play", "You", "Setup", "Access", "Account")
-private const val TOUR = 5      // the first five steps are the mascot's tour
+private val STEPS = listOf("Welcome", "Name", "Access", "Account")
 
 @Composable
 fun Onboarding() {
     val c = Oc.c
-    val ctx = LocalContext.current
     val prefs = Graph.prefs
     val rt by Graph.runtime.state.collectAsState()
     var step by rememberSaveable { mutableIntStateOf(0) }
     var forward by remember { mutableStateOf(true) }
-    var icon by rememberSaveable { mutableStateOf<String?>(null) }
     var account by rememberSaveable { mutableStateOf<String?>(null) }
+    // the short way: only what it may use, then the chat
+    var quick by rememberSaveable { mutableStateOf(false) }
 
-    // the environment installs right away, in parallel with the tour
-    LaunchedEffect(Unit) { if (rt is RuntimeState.NotInstalled) Graph.scope.launch { Graph.runtime.install() } }
+    // a phone that can't run OpenCode itself (32-bit) still gets the welcome; it then connects to a computer
+    val local = Graph.paths.localSupported
+    // the environment installs right away, while the person reads
+    LaunchedEffect(Unit) { if (local && rt is RuntimeState.NotInstalled) Graph.scope.launch { Graph.runtime.install() } }
 
     fun go(to: Int) { forward = to > step; step = to.coerceIn(0, STEPS.lastIndex) }
     var entering by remember { mutableStateOf<String?>(null) }
     // "Start": first the cloud calls you in, then the home screen
     fun finish(acc: String) { if (entering == null) entering = acc }
     fun finishNow(acc: String) {
-        val chosen = icon ?: "look_cloud"
-        if (chosen != null && chosen != prefs.appIcon) { prefs.appIcon = chosen; runCatching { AppIcons.apply(ctx, chosen) } }
+        // the icon is never switched here: the plain cloud is already the one on the home screen
         prefs.loginSeen = true
         prefs.onboarded = true
+        if (!local) { Graph.chats.openRequest.value = "route:code"; return }
         when (acc) {
             "github" -> Graph.chats.openRequest.value = "route:connect:github-copilot"
+            "google" -> Graph.chats.openRequest.value = "route:connect:google"
             "opencode" -> Graph.chats.openRequest.value = "route:console:"
         }
     }
-    val ready = rt is RuntimeState.Running
+    val ready = !local || rt is RuntimeState.Running
     // an account was picked while the environment installed: open sign-in as soon as the server is up
     LaunchedEffect(ready, account) { val a = account; if (ready && a != null) finish(a) }
 
-    BackHandler(step > 0) { go(step - 1) }
+    fun back() = go(if (quick && step == 2) 0 else step - 1)
+    BackHandler(step > 0) { back() }
 
     Column(Modifier.fillMaxSize().screenBackdrop("Onboarding1").statusBarsPadding().navigationBarsPadding().imePadding()) {
-        // top: back, step bars, "Skip"
+        // top: back and a thin progress line; nothing on the welcome screen
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                if (step > 0) Box(Modifier.size(44.dp).clip(CircleShape).tap { go(step - 1) }, contentAlignment = Alignment.Center) { Ico(Ic.Back, size = 22.dp) }
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (step > 0) Box(Modifier.size(48.dp).clip(CircleShape).tap { back() }, contentAlignment = Alignment.Center) { Ico(Ic.Back, size = 22.dp) }
             }
-            Row(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                STEPS.indices.forEach { i ->
-                    val k by animateFloatAsState(if (i <= step) 1f else 0f, tween(260), label = "seg")
+            if (step > 0) Row(Modifier.weight(1f).padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (1..STEPS.lastIndex).forEach { i ->
+                    val k by animateFloatAsState(if (i <= step) 1f else 0f, tween(Mo.SCREEN, easing = Mo.Out), label = "seg")
                     Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(c.border)) {
                         Box(Modifier.fillMaxWidth(k).height(3.dp).clip(CircleShape).background(c.text))
                     }
                 }
-            }
-            Box(Modifier.size(width = 56.dp, height = 44.dp), contentAlignment = Alignment.Center) {
-                if (step < STEPS.lastIndex) Txt(SMisc.skip, Modifier.clip(CircleShape).tap { go(if (step < TOUR) TOUR else STEPS.lastIndex) }.padding(8.dp), size = 15.sp, color = c.textDim)
-            }
+            } else Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(48.dp))
         }
 
         AnimatedContent(
             step, Modifier.weight(1f).fillMaxWidth(), label = "onboarding",
             transitionSpec = {
                 val d = if (forward) 1 else -1
-                (fadeIn(tween(220, delayMillis = 60)) + slideInHorizontally(tween(280)) { it / 6 * d }) togetherWith
-                    (fadeOut(tween(140)) + slideOutHorizontally(tween(240)) { -it / 6 * d })
+                (fadeIn(tween(Mo.SCREEN, 60, Mo.Out)) + slideInHorizontally(tween(Mo.SCREEN, easing = Mo.Out)) { it / 8 * d }) togetherWith
+                    (fadeOut(tween(Mo.SMALL, easing = Mo.Out)) + slideOutHorizontally(tween(Mo.SCREEN, easing = Mo.Out)) { -it / 8 * d })
             },
         ) { s ->
             when (s) {
-                in 0 until TOUR -> TourStep(s)
-                TOUR -> YouStep()
-                TOUR + 1 -> SetupStep(icon ?: "look_cloud") { icon = it }
-                TOUR + 2 -> AccessStep()
+                0 -> WelcomeStep()
+                1 -> NameStep()
+                2 -> AccessStep()
                 else -> AccountStep(rt, account) { a -> if (ready) finish(a) else account = a }
             }
         }
@@ -174,12 +167,19 @@ fun Onboarding() {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
             if (step < STEPS.lastIndex) {
                 Box(
-                    Modifier.fillMaxWidth().height(56.dp).clip(Oc.pill).background(c.text).tap { go(step + 1) },
+                    Modifier.fillMaxWidth().height(56.dp).clip(Oc.pill).background(c.text).tap {
+                        if (quick && step == 2) { account = "free"; if (ready) finish("free") else go(STEPS.lastIndex) } else { if (step == 0) quick = false; go(step + 1) }
+                    },
                     contentAlignment = Alignment.Center,
-                ) { Txt(when { step == 0 -> SMisc.showMeAround; step < TOUR - 1 -> SMisc.next; step == TOUR - 1 -> SMisc.letsSetUp; else -> SMisc.continueLabel }, size = 17.sp, color = c.bg, weight = FontWeight.Medium) }
+                ) { Txt(if (step == 0) "Get started" else "Continue", size = 17.sp, color = c.bg, weight = FontWeight.Medium) }
+                // the short way: a free model, and the chat as soon as OpenCode is ready
+                if (step == 0) Box(
+                    Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp).clip(Oc.pill).tap { quick = true; go(2) },
+                    contentAlignment = Alignment.Center,
+                ) { Txt("Start chatting right away", size = 16.sp, color = c.textDim) }
             }
             Spacer(Modifier.height(12.dp))
-            SetupLine(rt)
+            if (local) SetupLine(rt)
         }
     }
     entering?.let { acc -> EnterCloud { finishNow(acc) } }
@@ -190,11 +190,11 @@ fun Onboarding() {
 private fun SetupLine(rt: RuntimeState) {
     val c = Oc.c
     val (text, dot, p) = when (rt) {
-        is RuntimeState.Installing -> Triple(SMisc.settingUpOpenCode + " \u00b7 ${rt.step}" + (rt.progress?.let { " · ${(it * 100).toInt()}%" } ?: ""), c.accent, rt.progress)
-        is RuntimeState.InstallFailed -> Triple(SMisc.setupStopped, c.danger, null)
-        is RuntimeState.Running -> Triple(SMisc.openCodeReady, c.ok, 1f)
-        is RuntimeState.NotInstalled -> Triple(SMisc.preparing, c.textDim, null)
-        else -> Triple(SMisc.startingOpenCode, c.accent, null)
+        is RuntimeState.Installing -> Triple("Setting up OpenCode, ${com.cl0de.app.data.I18n.t(rt.step)}" + (rt.progress?.let { ", ${(it * 100).toInt()}%" } ?: ""), c.accent, rt.progress)
+        is RuntimeState.InstallFailed -> Triple("Setup stopped. You can retry on the last step", c.danger, null)
+        is RuntimeState.Running -> Triple("OpenCode is ready", c.ok, 1f)
+        is RuntimeState.NotInstalled -> Triple("Preparing…", c.textDim, null)
+        else -> Triple("Starting OpenCode…", c.accent, null)
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
@@ -226,54 +226,154 @@ private fun Scroll(content: @Composable ColumnScope.() -> Unit) =
 private fun Appear(shown: Boolean, i: Int, content: @Composable () -> Unit) =
     AnimatedVisibility(shown, enter = fadeIn(tween(160, delayMillis = 50 * i)) + slideInVertically(tween(200, delayMillis = 50 * i)) { it / 4 }) { content() }
 
-// ---------- 4. about you and memory ----------
+// ---------- 1. welcome ----------
 
 @Composable
-private fun YouStep() {
+internal fun WelcomeStep() {
+    val c = Oc.c
+    var shown by remember { mutableStateOf(false) }
+    val motion = com.cl0de.app.ui.theme.rememberMotionEnabled()
+    // the cloud floats down into place, a little bigger than the rest, then says hello (cue)
+    val drop = remember { androidx.compose.animation.core.Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        shown = true
+        drop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 260f))
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val fitH = maxHeight
+        // centered while it fits; on a small phone or with large text it scrolls
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth().heightIn(min = fitH).padding(horizontal = 28.dp, vertical = 8.dp), verticalArrangement = Arrangement.Center) {
+                com.cl0de.app.ui.components.PixelCloud(
+                    Modifier.size(width = 150.dp, height = 102.dp).graphicsLayer {
+                        val e = drop.value
+                        alpha = e.coerceIn(0f, 1f); translationY = (1f - e) * -48.dp.toPx()
+                        scaleX = 0.86f + 0.14f * e; scaleY = scaleX; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                    },
+                    cue = 0,
+                )
+                Spacer(Modifier.height(26.dp))
+                WordsIn("Hi, I'm Cl0de", shown)
+                Spacer(Modifier.height(10.dp))
+                Appear(shown, 3) { Txt("An agent that writes and runs code, right on this phone.", size = 18.sp, color = c.textDim, lineHeight = 25.sp) }
+                Spacer(Modifier.height(24.dp))
+                Appear(shown, 4) { IntroDemo(motion) }
+                Spacer(Modifier.height(26.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Appear(shown, 6) { WelcomeLine(Ic.Terminal, "Code, files and a terminal", "No computer needed: OpenCode runs inside the app.") }
+                    Appear(shown, 7) { WelcomeLine(Ic.Laptop, "Your computer too", "Connect it once, then work on it from here.") }
+                    Appear(shown, 8) { WelcomeLine(Ic.Scroll, "Remembers what matters", "Only if you want, and you can read every note.") }
+                }
+            }
+        }
+    }
+}
+
+/** The greeting comes in word by word, each rising a little: quick, like someone saying it. */
+@Composable
+private fun WordsIn(text: String, shown: Boolean) {
+    val words = com.cl0de.app.data.I18n.t(text).split(' ')
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        words.forEachIndexed { i, w ->
+            AnimatedVisibility(shown, enter = fadeIn(tween(Mo.SMALL, delayMillis = 120 + 70 * i, easing = Mo.Out)) + slideInVertically(tween(Mo.MEDIUM, delayMillis = 120 + 70 * i, easing = Mo.Out)) { it / 3 }) {
+                Heading(w, size = 34.sp)
+            }
+        }
+    }
+}
+
+/**
+ * A small chat that plays itself once: you ask for a packing list, the cloud thinks a moment and types it out.
+ * Shows what the app is for before the first message. With motion off it simply stands finished.
+ */
+@Composable
+private fun IntroDemo(motion: Boolean) {
+    val c = Oc.c
+    val answer = listOf("Here's your list:", "1. Passport and tickets", "2. Phone charger", "3. A warm jacket").joinToString("\n") { com.cl0de.app.data.I18n.t(it) }
+    var phase by remember { mutableIntStateOf(if (motion) 0 else 3) }
+    var typed by remember { mutableIntStateOf(if (motion) 0 else answer.length) }
+    LaunchedEffect(motion) {
+        if (!motion) return@LaunchedEffect
+        kotlinx.coroutines.delay(700); phase = 1
+        kotlinx.coroutines.delay(650); phase = 2
+        kotlinx.coroutines.delay(900); phase = 3
+        while (typed < answer.length) { kotlinx.coroutines.delay(22); typed = (typed + 2).coerceAtMost(answer.length) }
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(c.surface)
+            .border(1.dp, c.border, androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).then(Modifier.animateContentSize(tween(Mo.MEDIUM, easing = Mo.Out)))
+            .padding(16.dp),
+    ) {
+        AnimatedVisibility(phase >= 1, Modifier.align(Alignment.End), enter = fadeIn(tween(Mo.SMALL, easing = Mo.Out)) + slideInVertically(tween(Mo.MEDIUM, easing = Mo.Out)) { it / 2 }) {
+            Txt(
+                "Make a packing list for a trip",
+                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(c.userBubble).padding(horizontal = 14.dp, vertical = 9.dp),
+                size = 15.sp, lineHeight = 20.sp,
+            )
+        }
+        if (phase >= 2) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                com.cl0de.app.ui.components.MiniCloudIcon(22.dp, if (phase == 2) com.cl0de.app.ui.components.MiniMood.Search else com.cl0de.app.ui.components.MiniMood.Idle)
+                Spacer(Modifier.width(10.dp))
+                if (phase == 2) Txt("Thinking…", size = 15.sp, color = c.textDim)
+                // the whole answer is measured from the start, so the card grows once and doesn't jump line by line
+                else Box {
+                    Txt(answer, size = 15.sp, lineHeight = 21.sp, color = androidx.compose.ui.graphics.Color.Transparent, raw = true)
+                    Txt(answer.take(typed), size = 15.sp, lineHeight = 21.sp, raw = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeLine(icon: ImageVector, title: String, sub: String) {
+    val c = Oc.c
+    Row(verticalAlignment = Alignment.Top) {
+        Ico(icon, tint = c.text, size = 22.dp)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(title, size = 16.sp, weight = FontWeight.Medium)
+            Txt(sub, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+        }
+    }
+}
+
+// ---------- 2. your name ----------
+
+@Composable
+private fun NameStep() {
     val c = Oc.c
     val prefs = Graph.prefs
+    var name by remember { mutableStateOf(prefs.userName) }
+    var memory by remember { mutableStateOf(prefs.memoryEnabled) }
     Scroll {
-        StepTitle(SMisc.aboutYouTitle, SMisc.aboutYouSub)
-        Txt(SMisc.whatCallYou, Modifier.padding(horizontal = 24.dp), size = 14.sp, color = c.textDim)
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(Oc.round(16.dp)).background(c.surface).border(1.dp, c.border, Oc.round(16.dp)).padding(horizontal = 16.dp, vertical = 15.dp)) {
-            if (prefs.userName.isEmpty()) Txt(SMisc.yourName, size = 17.sp, color = c.textDim)
+        StepTitle("What should I call you?", "Just a name for greetings. Change it any time in Profile.")
+        Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(Oc.round(16.dp)).background(c.surface).border(1.dp, c.border, Oc.round(16.dp)).padding(horizontal = 16.dp, vertical = 16.dp)) {
+            if (name.isEmpty()) Txt("Your name", size = 17.sp, color = c.textDim)
             BasicTextField(
-                prefs.userName, { prefs.userName = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true,
+                name, { name = it.take(40); prefs.userName = name }, Modifier.fillMaxWidth(), singleLine = true,
                 textStyle = TextStyle(color = c.text, fontSize = 17.sp, fontFamily = Oc.body), cursorBrush = SolidColor(c.text),
             )
         }
-        Spacer(Modifier.height(26.dp))
-        Txt(SMisc.memory, Modifier.padding(horizontal = 24.dp), size = 14.sp, color = c.textDim)
-        Spacer(Modifier.height(8.dp))
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Choice(prefs.memoryEnabled, Ic.Scroll, SMisc.rememberMe, SMisc.rememberMeSub) { prefs.memoryEnabled = true; prefs.memoryAuto = true }
-            Choice(!prefs.memoryEnabled, Ic.Ghost, SMisc.startFresh, SMisc.startFreshSub) { prefs.memoryEnabled = false }
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(Oc.round(16.dp)).border(1.dp, c.border, Oc.round(16.dp))
+                .tap(scale = 0.98f) { memory = !memory; prefs.memoryEnabled = memory; if (memory) prefs.memoryAuto = true }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Txt("Remember me", size = 16.sp, weight = FontWeight.Medium)
+                Txt("Short notes about you and your projects, kept on this phone. You can see and delete them all.", size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            OcSwitch(memory) { memory = it; prefs.memoryEnabled = it; if (it) prefs.memoryAuto = true }
         }
     }
 }
 
-@Composable
-private fun Choice(on: Boolean, icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
-    val c = Oc.c
-    Row(
-        Modifier.fillMaxWidth().clip(Oc.round(18.dp)).background(c.surface).border(if (on) 2.dp else 1.dp, if (on) c.link else c.border, Oc.round(18.dp))
-            .tap(scale = 0.98f, onClick = onClick).padding(16.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Ico(icon, tint = if (on) c.link else c.textDim, size = 22.dp)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Txt(title, size = 16.sp, weight = FontWeight.Medium)
-            Spacer(Modifier.height(3.dp))
-            Txt(sub, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
-        }
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.size(22.dp).clip(CircleShape).border(2.dp, if (on) c.link else c.border, CircleShape).padding(5.dp).then(if (on) Modifier.background(c.link, CircleShape) else Modifier))
-    }
-}
-
-// ---------- 5. permissions ----------
+// ---------- 3. permissions ----------
 
 @Composable
 private fun AccessStep() {
@@ -281,38 +381,59 @@ private fun AccessStep() {
     val ctx = LocalContext.current
     val prefs = Graph.prefs
     var rev by remember { mutableIntStateOf(0) }
+    val onBack = remember { arrayOf({}) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) rev++ }
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { rev++; onBack[0]() } }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { rev++ }
+    var asking by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asking = false; rev++; com.cl0de.app.runtime.PhoneFiles.apply(); onBack[0]() }
+    val askFiles = rememberFilesAsk { rev++ }
     fun has(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     @Suppress("UNUSED_EXPRESSION") rev
     val notif = NotificationManagerCompat.from(ctx).areNotificationsEnabled()
     val battery = ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
+    val vendor = remember { com.cl0de.app.runtime.Vendor.has(ctx) }
+    val files = !Graph.paths.localSupported || com.cl0de.app.runtime.PhoneFiles.granted()
+    // "Allow all": Android's own questions one after another, each asked once; coming back from one opens the next
+    val queue = remember { ArrayDeque<() -> Unit>() }
+    onBack[0] = { if (!asking) queue.removeFirstOrNull()?.invoke() }
+    fun askNotif() { ctx.openIn(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+    fun askBattery() { @Suppress("BatteryLife") ctx.openIn(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))) }
+    fun askVendor() { prefs.autostartAsked = true; com.cl0de.app.runtime.Vendor.open(ctx) }
+    fun askAll() {
+        queue.clear()
+        if (!battery) queue.add(::askBattery)
+        if (!notif) queue.add(::askNotif)
+        if (vendor && !prefs.autostartAsked) queue.add(::askVendor)
+        val want = listOfNotNull(Manifest.permission.RECORD_AUDIO.takeIf { !has(it) }) + if (files) emptyList() else com.cl0de.app.runtime.PhoneFiles.PERMISSIONS.toList()
+        if (want.isEmpty()) onBack[0]() else { asking = true; ask.launch(want.toTypedArray()) }
+    }
+    val left = !notif || !battery || !files || !has(Manifest.permission.RECORD_AUDIO) || vendor && !prefs.autostartAsked
     Scroll {
-        StepTitle(SMisc.giveHandTitle, SMisc.giveHandSub)
+        StepTitle("What it may use", "All optional. Each one makes something work, and you can change them later in Android settings.")
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Access(Ic.Bell, SMisc.notifications, SMisc.notificationsSub, notif) {
-                ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (left) Box(
+                Modifier.fillMaxWidth().height(50.dp).clip(Oc.pill).border(1.dp, c.border, Oc.pill).tap { askAll() }, contentAlignment = Alignment.Center,
+            ) { Txt("Allow all", size = 16.sp, weight = FontWeight.Medium) }
+            Access(Ic.Bell, "Notifications", "Answers, progress on the lock screen and Allow / Deny buttons", notif) {
+                askNotif()
             }
-            Access(Ic.Zap, SMisc.keepWorkingBg, SMisc.keepWorkingBgSub, battery) {
-                @Suppress("BatteryLife")
-                ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Access(Ic.Zap, "Keep working in the background", "So long tasks don't stop when the screen is off", battery) {
+                askBattery()
             }
-            Access(Ic.Mic, SMisc.microphone, SMisc.micSub, has(Manifest.permission.RECORD_AUDIO)) { ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
-            Access(Ic.Pin, SMisc.location, SMisc.locationSub, has(Manifest.permission.ACCESS_COARSE_LOCATION)) {
-                ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-            }
+            if (vendor) Access(Ic.Refresh, "Autostart", "This phone stops apps by itself. Turn the switch on for Cl0de", prefs.autostartAsked) { askVendor() }
+            if (Graph.paths.localSupported) Access(Ic.Folder, "Files on this phone", "The agent opens and changes your downloads, photos and documents right where they are", files) { askFiles() }
+            Access(Ic.Mic, "Microphone", "Dictation", has(Manifest.permission.RECORD_AUDIO)) { asking = true; ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
             Row(
                 Modifier.fillMaxWidth().clip(Oc.round(18.dp)).background(c.surface).border(1.dp, c.border, Oc.round(18.dp)).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Ico(Ic.Phone, tint = c.accent, size = 22.dp); Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Txt(SMisc.letOpenCodeUsePhone, size = 16.sp, weight = FontWeight.Medium)
-                    Txt(SMisc.phoneUseSub, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+                    Txt("Let OpenCode use this phone", size = 16.sp, weight = FontWeight.Medium)
+                    Txt("Clipboard, camera, Downloads and links", size = 14.sp, color = c.textDim, lineHeight = 20.sp)
                 }
                 OcSwitch(prefs.phoneTools) { prefs.phoneTools = it }
             }
@@ -333,31 +454,39 @@ private fun Access(icon: ImageVector, title: String, sub: String, granted: Boole
             Txt(sub, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
         }
         Spacer(Modifier.width(10.dp))
-        if (granted) Row(verticalAlignment = Alignment.CenterVertically) { Ico(Ic.Check, tint = c.ok, size = 17.dp); Spacer(Modifier.width(4.dp)); Txt(S.on, size = 14.sp, color = c.ok) }
-        else Box(Modifier.clip(Oc.pill).background(c.text).tap(onClick = onAsk).padding(horizontal = 16.dp, vertical = 8.dp)) { Txt(SMisc.allow, size = 14.sp, color = c.bg, weight = FontWeight.Medium) }
+        if (granted) Row(verticalAlignment = Alignment.CenterVertically) { Ico(Ic.Check, tint = c.ok, size = 17.dp); Spacer(Modifier.width(4.dp)); Txt("On", size = 14.sp, color = c.ok) }
+        else Box(Modifier.clip(Oc.pill).background(c.text).tap(onClick = onAsk).padding(horizontal = 16.dp, vertical = 8.dp)) { Txt("Allow", size = 14.sp, color = c.bg, weight = FontWeight.Medium) }
     }
 }
 
-// ---------- 6. account ----------
+// ---------- 4. account ----------
 
 @Composable
 private fun AccountStep(rt: RuntimeState, chosen: String?, onPick: (String) -> Unit) {
     val c = Oc.c
+    // this phone can't run OpenCode itself: the last step leads to a computer that does
+    if (!Graph.paths.localSupported) return Scroll {
+        StepTitle("Connect your computer", "This phone can't run OpenCode itself. Pair it with a computer that does, and chat from here.")
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            AccountOption("remote", chosen, true, Ic.Laptop, "Connect a computer", "Remote devices: a QR code or an address", primary = true, onPick = onPick)
+        }
+    }
     val ready = rt is RuntimeState.Running
     Scroll {
-        StepTitle(SMisc.connectAccountTitle, SMisc.connectAccountSub)
+        StepTitle("Connect an account", "Free models work without one. Sign in to unlock more: keys stay on this phone.")
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccountOption("free", chosen, ready, Ic.Sparkle, SMisc.startFree, SMisc.startFreeSub, primary = true, onPick = onPick)
-            AccountOption("github", chosen, ready, Ic.GitHub, SMisc.continueGitHub, SMisc.copilotFreeModels, onPick = onPick)
-            AccountOption("opencode", chosen, ready, Ic.Key, SMisc.openCodeAccount, SMisc.zenGoPlans, onPick = onPick)
+            AccountOption("free", chosen, ready, Ic.Sparkle, "Start free", "No account, free models right away", primary = true, onPick = onPick)
+            AccountOption("github", chosen, ready, Ic.GitHub, "Continue with GitHub", "Copilot's free models", onPick = onPick)
+            AccountOption("google", chosen, ready, Ic.Globe, "Continue with Google", "Gemini's free tier", onPick = onPick)
+            AccountOption("opencode", chosen, ready, Ic.Key, "OpenCode account", "Zen and Go plans", onPick = onPick)
         }
         if (rt is RuntimeState.InstallFailed) {
             Txt(rt.message, Modifier.padding(horizontal = 24.dp, vertical = 16.dp), size = 14.sp, color = c.danger, lineHeight = 20.sp)
             Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(50.dp).clip(Oc.pill).border(1.dp, c.border, Oc.pill).tap { Graph.scope.launch { Graph.runtime.install() } }, contentAlignment = Alignment.Center) {
-                Txt(SMisc.retrySetup, size = 16.sp)
+                Txt("Retry setup", size = 16.sp)
             }
         } else if (chosen != null && !ready) {
-            Txt(SMisc.almostThere, Modifier.padding(24.dp), size = 14.sp, color = c.textDim, align = TextAlign.Center)
+            Txt("Almost there. It opens as soon as setup finishes.", Modifier.padding(24.dp), size = 14.sp, color = c.textDim, align = TextAlign.Center)
         }
     }
 }
@@ -377,167 +506,9 @@ private fun AccountOption(id: String, chosen: String?, ready: Boolean, icon: Ima
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Txt(title, size = 17.sp, color = fg, weight = FontWeight.Medium)
-            Txt(if (waiting) SMisc.waitingForSetup else sub, size = 13.sp, color = if (primary) c.bg.copy(alpha = 0.7f) else c.textDim)
+            Txt(if (waiting) "Waiting for setup…" else sub, size = 13.sp, color = if (primary) c.bg.copy(alpha = 0.7f) else c.textDim)
         }
         if (waiting) com.cl0de.app.ui.components.Spinner(18.dp, color = fg, stroke = 2.dp)
-    }
-}
-
-// ---------- tour: the mascot explains ----------
-
-private class TourPage(val say: String, val note: String)
-
-private val TOUR_PAGES = listOf(
-    TourPage(SMisc.tour1Say, SMisc.tour1Note),
-    TourPage(SMisc.tour2Say, SMisc.tour2Note),
-    TourPage(SMisc.tour3Say, SMisc.tour3Note),
-    TourPage(SMisc.tour4Say, SMisc.tour4Note),
-    TourPage(SMisc.tour5Say, SMisc.tour5Note),
-)
-
-@Composable
-private fun TourStep(i: Int) {
-    val c = Oc.c
-    val page = TOUR_PAGES[i]
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        // a speech bubble above the mascot
-        Appear(shown, 0) {
-            Box(Modifier.clip(Oc.round(18.dp)).background(c.surface).border(1.dp, c.border, Oc.round(18.dp)).padding(horizontal = 18.dp, vertical = 12.dp)) {
-                Txt(page.say, size = 20.sp, weight = FontWeight.SemiBold, align = TextAlign.Center)
-            }
-        }
-        Spacer(Modifier.height(26.dp))
-        com.cl0de.app.ui.components.PixelCloud(Modifier.size(width = 190.dp, height = 130.dp), cue = i)
-        Spacer(Modifier.height(30.dp))
-        // A clean pad behind the note: the backdrop clouds must never sit under the glyphs.
-        Appear(shown, 2) { Txt(page.note, Modifier.clip(Oc.round(12.dp)).background(c.bg.copy(alpha = 0.78f)).padding(horizontal = 14.dp, vertical = 8.dp), size = 16.sp, color = c.textDim, lineHeight = 23.sp, align = TextAlign.Center) }
-        Spacer(Modifier.height(22.dp))
-        Appear(shown, 3) { TourPicture(i) }
-    }
-}
-
-/** A small picture for the page: what it looks like in the app. */
-@Composable
-private fun TourPicture(i: Int) {
-    val c = Oc.c
-    val mono = Oc.mono
-    when (i) {
-        1 -> Column(Modifier.fillMaxWidth().clip(Oc.round(14.dp)).background(c.surface).border(1.dp, c.border, Oc.round(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The summary sentence may wrap (the Indonesian wording is longer), but the
-            // diff counts stay one unbreakable chip: as loose texts in a row, "+12 −3"
-            // used to split across lines and strand the "3" on its own line.
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = c.textDim)) { append(SMisc.ranCommandsEdited) }
-                        withStyle(SpanStyle(color = c.text)) { append("app.py") }
-                    },
-                    fontSize = 14.sp, fontFamily = Oc.body, lineHeight = 20.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                Row(
-                    Modifier.clip(Oc.round(7.dp)).background(c.surfaceHigh).padding(horizontal = 7.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Txt("+12", size = 13.sp, color = c.ok, maxLines = 1)
-                    Spacer(Modifier.width(5.dp))
-                    Txt("−3", size = 13.sp, color = c.danger, maxLines = 1)
-                }
-                Spacer(Modifier.width(4.dp))
-                Ico(Ic.ChevronRight, tint = c.textDim, size = 14.dp, modifier = Modifier.padding(top = 3.dp))
-            }
-            Txt("$ python app.py", Modifier.fillMaxWidth().clip(Oc.round(8.dp)).background(c.codeBg).padding(horizontal = 10.dp, vertical = 8.dp), size = 13.sp, color = c.link, family = mono)
-        }
-        2 -> Row(verticalAlignment = Alignment.CenterVertically) {
-            // a pixel "QR": just a pattern
-            androidx.compose.foundation.Canvas(Modifier.size(56.dp)) {
-                val n = 9; val px = size.width / n
-                val bits = "111010111100101001101111011000101100011101101001001110111010100101011110110010111"
-                for (y in 0 until n) for (x in 0 until n) if (bits[(y * n + x) % bits.length] == '1') drawRect(c.text, androidx.compose.ui.geometry.Offset(x * px, y * px), androidx.compose.ui.geometry.Size(px, px))
-            }
-            Spacer(Modifier.width(14.dp))
-            Txt(SMisc.remoteDevicesAddScan, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
-        }
-        3 -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TourChip(Ic.Users, SMisc.team2Working)
-            TourChip(Ic.Scroll, SMisc.memory)
-        }
-        4 -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TourChip(Ic.Sparkle, SMisc.petMe)
-            TourChip(Ic.Play, "Ping-pong")
-        }
-        else -> Unit
-    }
-}
-
-@Composable
-private fun TourChip(icon: ImageVector, text: String) {
-    val c = Oc.c
-    Row(Modifier.clip(CircleShape).border(1.dp, c.border, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Ico(icon, tint = c.accent, size = 16.dp); Spacer(Modifier.width(8.dp)); Txt(text, size = 14.sp)
-    }
-}
-
-// ---------- your settings (instead of picking an interface) ----------
-
-@Composable
-private fun SetupStep(icon: String, onIcon: (String) -> Unit) {
-    val c = Oc.c
-    val p = Graph.prefs
-    var mode by remember { mutableStateOf(p.colorMode) }
-    var haptics by remember { mutableStateOf(p.haptics) }
-    var mascot by remember { mutableStateOf(p.mascotOn) }
-    var persona by remember { mutableStateOf(p.mascotPersona) }
-    var outfits by remember { mutableStateOf(p.mascotOutfit != "off") }
-    Scroll {
-        StepTitle(SMisc.makeItYoursTitle, SMisc.makeItYoursSub)
-        Txt(SMisc.theme, Modifier.padding(horizontal = 24.dp), size = 14.sp, color = c.textDim)
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.padding(horizontal = 20.dp)) {
-            com.cl0de.app.ui.components.Segmented(listOf("system" to SMisc.systemLabel, "dark" to SMisc.darkLabel, "light" to SMisc.lightLabel), mode, { mode = it; p.colorMode = it })
-        }
-        Spacer(Modifier.height(22.dp))
-        Txt(SMisc.iconOnHomeScreen, Modifier.padding(horizontal = 24.dp), size = 14.sp, color = c.textDim)
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            AppIcons.all.filter { it.id == "look_cloud" || it.id == "cloud_light" }.forEach { ic ->
-                val sel = icon == ic.id
-                Column(Modifier.clip(Oc.round(16.dp)).tap(scale = 0.95f) { onIcon(ic.id) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(64.dp).clip(CircleShape).background(ic.bg).border(if (sel) 3.dp else 1.dp, if (sel) c.link else c.border, CircleShape), contentAlignment = Alignment.Center) {
-                        androidx.compose.foundation.Image(painterResource(ic.fgRes), null, Modifier.requiredSize(96.dp))
-                    }
-                    Txt(if (ic.id == "cloud_light") SMisc.lightLabel else SMisc.darkLabel, Modifier.padding(top = 6.dp), size = 13.sp, color = if (sel) c.link else c.text)
-                }
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SetupSwitch(Ic.Vibrate, SMisc.vibration, SMisc.vibrationSub, haptics) { haptics = it; p.haptics = it }
-            SetupSwitch(Ic.Cloud, SMisc.cl0deOnHome, SMisc.cl0deOnHomeSub, mascot) { mascot = it; p.mascotOn = it }
-            SetupSwitch(Ic.Chat, SMisc.assistantIsCl0de, SMisc.assistantIsCl0deSub, persona) { persona = it; p.mascotPersona = it }
-            SetupSwitch(Ic.Sparkle, SMisc.holidayOutfits, SMisc.holidayOutfitsSub, outfits) { outfits = it; p.mascotOutfit = if (it) "auto" else "off" }
-        }
-    }
-}
-
-@Composable
-private fun SetupSwitch(icon: ImageVector, title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    val c = Oc.c
-    Row(
-        Modifier.fillMaxWidth().clip(Oc.round(18.dp)).background(c.surface).border(1.dp, c.border, Oc.round(18.dp)).tap(scale = 0.98f) { onChange(!on) }.padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Ico(icon, tint = if (on) c.link else c.textDim, size = 22.dp)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Txt(title, size = 16.sp, weight = FontWeight.Medium)
-            Txt(sub, size = 13.sp, color = c.textDim, lineHeight = 18.sp)
-        }
-        Spacer(Modifier.width(10.dp))
-        OcSwitch(on, onChange)
     }
 }
 
@@ -563,7 +534,7 @@ private fun EnterCloud(onDone: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Appear(shown, 0) {
                 Box(Modifier.graphicsLayer { alpha = (2f - zoom.value).coerceIn(0f, 1f) }.clip(Oc.round(18.dp)).background(c.surface).border(1.dp, c.border, Oc.round(18.dp)).padding(horizontal = 18.dp, vertical = 12.dp)) {
-                    Txt(SMisc.enterCloudText, size = 19.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lineHeight = 26.sp)
+                    Txt("Come on in,\nwelcome to my dev environment!", size = 19.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lineHeight = 26.sp)
                 }
             }
             Spacer(Modifier.height(28.dp))

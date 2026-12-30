@@ -1,14 +1,7 @@
 package com.cl0de.app.data
 
-import android.content.Context
-import android.net.Uri
 import com.cl0de.app.Graph
-import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStream
-import java.util.zip.ZipInputStream
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Directories for "regular" chats and memory inside the environment (proot). Everything outside CHAT_DIR is the Code tab. */
 const val CHAT_DIR = "/root/chats"
@@ -46,17 +39,17 @@ You have a persistent memory: plain markdown files in $MEMORY_DIR. It survives b
      * at the start of every chat (ls/cat the index, then cat the shelves), about 4 s on a free model.
      */
     fun snapshot(): String {
-        val index = runCatching { File(dir(), "MEMORY.md").readText().trim() }.getOrDefault("")
+        val index = runCatching { File(dir(), "MEMORY.md").readText().trim() }.getOrDefault("") // i18n-ignore
         val files = shelves().map { it.name to runCatching { it.readText().trim() }.getOrDefault("") }.filter { it.second.isNotEmpty() }
         val whole = files.sumOf { it.second.length } <= INLINE_LIMIT
         return buildString {
-            append("## What you remember\n\n")
-            append("### MEMORY.md\n").append(index.ifEmpty { "(empty)" }).append("\n")
-            if (files.isEmpty()) append("\nNo shelves yet.\n")
+            append("## What you remember\n\n") // i18n-ignore
+            append("### MEMORY.md\n").append(index.ifEmpty { "(empty)" }).append("\n") // i18n-ignore
+            if (files.isEmpty()) append("\nNo shelves yet.\n") // i18n-ignore
             files.forEach { (name, text) ->
                 append("\n### ").append(name).append("\n")
                 if (whole || text.length <= SHELF_LIMIT) append(text).append("\n")
-                else append(text.take(SHELF_LIMIT)).append("\n… (too long to include — open $MEMORY_DIR/").append(name).append(" for the rest)\n")
+                else append(text.take(SHELF_LIMIT)).append("\n… (too long to include — open $MEMORY_DIR/").append(name).append(" for the rest)\n") // i18n-ignore
             }
         }.trim()
     }
@@ -94,13 +87,16 @@ The user talks to you from a phone app. It cannot see your terminal or your disk
     fun prompt(): String {
         val p = Graph.prefs
         val extra = buildList {
-            if (!p.memoryAuto) add("- Save to memory ONLY when the user explicitly asks you to remember something. Otherwise only read it.")
+            when (p.memoryMode) {
+                "off" -> add("- Save to memory ONLY when the user explicitly asks you to remember something. Otherwise only read it.") // i18n-ignore
+                "ask" -> add("- When the user asks you to remember something, save it yourself. When they mention something lasting about themselves without asking (preferences, people, projects, goals, routines, decisions), do not save it yourself: call the remember tool with the fact (one short line in the user's language) and a shelf (a shelf file name without .md). The user sees a \"Remember this?\" card and decides. At most two per reply, never something already remembered, never one-off details or sensitive things.") // i18n-ignore
+            }
             val t = p.memoryTopics.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-            if (t.isNotEmpty()) add("- Keep only these shelves: " + t.joinToString(", ") { "$it.md" } + ". Do not create other shelves; put anything else in the closest one or skip it.")
+            if (t.isNotEmpty()) add("- Keep only these shelves: " + t.joinToString(", ") { "$it.md" } + ". Do not create other shelves; put anything else in the closest one or skip it.") // i18n-ignore
         }
-        val base = if (extra.isEmpty()) defaultPrompt else defaultPrompt + "\n\n## Settings chosen by the user\n" + extra.joinToString("\n")
+        val base = if (extra.isEmpty()) defaultPrompt else defaultPrompt + "\n\n## Settings chosen by the user\n" + extra.joinToString("\n") // i18n-ignore
         val custom = p.memoryCustom.trim()
-        return if (custom.isEmpty()) base else base + "\n\n## The user's own instructions for memory\n" + custom
+        return if (custom.isEmpty()) base else base + "\n\n## The user's own instructions for memory\n" + custom // i18n-ignore
     }
 
     /** Facts on a shelf: list lines "- …". */
@@ -123,8 +119,8 @@ The user talks to you from a phone app. It cannot see your terminal or your disk
             f.writeText(head + t.trimEnd() + (if (t.isBlank()) "" else "\n") + "- " + fact.trim().replace("\n", " ") + "\n")
             if (f.name != "MEMORY.md") {
                 val idx = File(dir(), "MEMORY.md")
-                val it = if (idx.exists()) idx.readText() else "# Memory index\n\n"
-                if (!it.contains("(${f.name})")) idx.writeText(it.replace("Nothing saved yet.\n", "").trimEnd() + "\n- [${f.nameWithoutExtension.replace('-', ' ').replaceFirstChar { c -> c.uppercase() }}](${f.name})\n")
+                val it = if (idx.exists()) idx.readText() else "# Memory index\n\n" // i18n-ignore
+                if (!it.contains("(${f.name})")) idx.writeText(it.replace("Nothing saved yet.\n", "").trimEnd() + "\n- [${f.nameWithoutExtension.replace('-', ' ').replaceFirstChar { c -> c.uppercase() }}](${f.name})\n") // i18n-ignore
             }
             sync()
         }
@@ -142,7 +138,7 @@ The user talks to you from a phone app. It cannot see your terminal or your disk
             Graph.paths.host(CHAT_DIR).mkdirs()
             dir().mkdirs()
             val index = File(dir(), "MEMORY.md")
-            if (!index.exists()) index.writeText("# Memory index\n\nNothing saved yet.\n")
+            if (!index.exists()) index.writeText("# Memory index\n\nNothing saved yet.\n") // i18n-ignore
             val f = Graph.paths.globalAgentsMd
             f.parentFile?.mkdirs()
             val old = if (f.exists()) f.readText() else ""
@@ -150,12 +146,44 @@ The user talks to you from a phone app. It cannot see your terminal or your disk
             val b = old.indexOf(END)
             val without = if (a >= 0 && b > a) (old.substring(0, a) + old.substring(b + END.length)).trim() else old.trim()
             Graph.paths.host("/root/outbox").mkdirs()
-            val body = listOfNotNull(filesPrompt, Skills.prompt, GitHub.prompt, prompt().takeIf { Graph.prefs.memoryEnabled }, snapshot().takeIf { Graph.prefs.memoryEnabled }).joinToString("\n\n")
+            runCatching { Skills.seedBuiltin() }
+            // memory itself goes with each request (systemBlock), so it can be off for a single chat
+            val body = listOfNotNull(filesPrompt, Skills.prompt, GitHub.prompt).joinToString("\n\n")
             val block = "$START\n$body\n$END"
             val text = listOf(without, block).filter { it.isNotEmpty() }.joinToString("\n\n")
             if (text != old.trim()) f.writeText(text + "\n")
         }
     }
+
+    /** How to use memory and what's in it: sent as the system part of every request in a chat with memory on. */
+    fun systemBlock(): String {
+        // too big to send every time: the map (from the graph) instead, the agent opens what it needs
+        val size = shelves().sumOf { it.length() }
+        return prompt() + "\n\n" + if (size > MAP_LIMIT) MemoryIO.map(dir(), MEMORY_DIR) else snapshot()
+    }
+    /** Above this, chats get the map of memory instead of all of it. */
+    const val MAP_LIMIT = 12_000
+
+    /** A zip or .md files from the user (a memory export from Claude, say) onto the shelves. */
+    fun importUris(ctx: android.content.Context, uris: List<android.net.Uri>): Int {
+        val tmp = File(ctx.cacheDir, "mem-import").apply { deleteRecursively(); mkdirs() }
+        uris.forEachIndexed { i, u ->
+            val name = runCatching {
+                ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            }.getOrNull() ?: "note$i.md"
+            ctx.contentResolver.openInputStream(u)?.use { input ->
+                if (name.lowercase().endsWith(".zip")) MemoryIO.unzip(input, tmp) else File(tmp, name).outputStream().use { input.copyTo(it) }
+            }
+        }
+        val n = MemoryIO.import(tmp, dir())
+        tmp.deleteRecursively()
+        sync()
+        return n
+    }
+
+    /** All shelves as a zip in the cache, for sharing or saving. */
+    fun exportZip(ctx: android.content.Context): File =
+        File(ctx.cacheDir, "cl0udly-memory-${java.time.LocalDate.now()}.zip").also { f -> f.outputStream().use { MemoryIO.zip(dir(), it) } }
 
     /** The user's rules: AGENTS.md without the memory service block (the app maintains that). */
     fun userRules(): String {
@@ -172,101 +200,11 @@ The user talks to you from a phone app. It cannot see your terminal or your disk
         sync()
     }
 
-    // ---------- preferences import (Profile screen) ----------
-
-    private const val IMPORT_MAX_BYTES = 2 * 1024 * 1024
-    private const val IMPORT_ENTRY_MAX_BYTES = 256 * 1024
-    private const val IMPORT_MAX_ENTRIES = 500
-    private const val IMPORT_MAX_CHARS = 100_000
-
-    /**
-     * Reads preferences text from a picked file: a plain .md/.txt, or a .zip
-     * (detected by its PK magic, not its name) where an AGENTS.md entry at
-     * any depth wins and the first .md entry is the fallback. Returns
-     * validated text only; nothing is written here, the caller fills the
-     * editor and the user saves with the usual button. Every guard is an
-     * honest error, never a silent truncation.
-     */
-    suspend fun importRules(ctx: Context, uri: Uri): String = withContext(Dispatchers.IO) {
-        val bytes = ctx.contentResolver.openInputStream(uri)?.use { readBounded(it, IMPORT_MAX_BYTES, "The file is too large (max 2 MB)") }
-            ?: error("Could not read the file")
-        val raw = if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) extractFromZip(bytes) else bytes
-        val text = decodeImported(raw)
-        require(text.length <= IMPORT_MAX_CHARS) { "The text is too long (max 100,000 characters)" }
-        require(!text.contains('\u0000')) { "The file looks binary, not text" }
-        val bad = text.count { it == '\uFFFD' }
-        require(text.isEmpty() || bad * 100 <= text.length) { "The file is not readable text" }
-        require(text.isNotBlank()) { "The file is empty" }
-        text.trim()
-    }
-
-    private fun readBounded(input: InputStream, max: Int, tooBig: String): ByteArray {
-        val out = ByteArrayOutputStream()
-        val buf = ByteArray(8192)
-        var total = 0
-        while (true) {
-            val n = input.read(buf)
-            if (n < 0) break
-            total += n
-            require(total <= max) { tooBig }
-            out.write(buf, 0, n)
-        }
-        return out.toByteArray()
-    }
-
-    private fun extractFromZip(bytes: ByteArray): ByteArray {
-        var fallback: ByteArray? = null
-        var count = 0
-        ZipInputStream(bytes.inputStream()).use { z ->
-            while (true) {
-                val e = z.nextEntry ?: break
-                count++
-                require(count <= IMPORT_MAX_ENTRIES) { "The archive has too many entries (max 500)" }
-                if (e.isDirectory) continue
-                val p = e.name.replace('\\', '/').trimStart('/')
-                if (p.split('/').any { it == ".." } || p.startsWith("__MACOSX/")) continue
-                val base = p.substringAfterLast('/')
-                if (base.equals("AGENTS.md", true)) return readBounded(z, IMPORT_ENTRY_MAX_BYTES, "The file inside the archive is too large (max 256 KB)")
-                if (fallback == null && base.endsWith(".md", true)) {
-                    fallback = readBounded(z, IMPORT_ENTRY_MAX_BYTES, "The file inside the archive is too large (max 256 KB)")
-                }
-            }
-        }
-        return fallback ?: error("No AGENTS.md or .md file in the archive")
-    }
-
-    /** UTF-16 when its BOM says so (BOM stripped), otherwise UTF-8 (BOM stripped). */
-    private fun decodeImported(bytes: ByteArray): String = when {
-        bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte() -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
-        bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte() -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
-        bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte() -> String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
-        else -> String(bytes, Charsets.UTF_8)
-    }
-
-    private const val LANG_START = "<!-- cl0de-lang:start -->"
-    private const val LANG_END = "<!-- cl0de-lang:end -->"
-
-    /**
-     * The reply-language rule from Settings, kept as one marked block inside the user rules.
-     * Only that block is replaced; every other user rule stays exactly as it was.
-     */
-    fun setLanguageRule(line: String) {
-        runCatching {
-            val rules = userRules()
-            val a = rules.indexOf(LANG_START)
-            val b = rules.indexOf(LANG_END)
-            val without = if (a >= 0 && b > a) (rules.substring(0, a) + rules.substring(b + LANG_END.length)).trim() else rules
-            val block = "$LANG_START\n$line\n$LANG_END"
-            val next = listOf(without, block).filter { it.isNotEmpty() }.joinToString("\n\n")
-            if (next != rules) saveUserRules(next)
-        }
-    }
-
     fun addNote(text: String) {
         runCatching {
             dir().mkdirs()
             val f = File(dir(), "inbox.md")
-            val head = if (f.exists()) "" else "Notes added by hand, waiting to be sorted onto shelves.\n\n"
+            val head = if (f.exists()) "" else "Notes added by hand, waiting to be sorted onto shelves.\n\n" // i18n-ignore
             f.appendText(head + "- " + text.trim().replace("\n", " ") + "\n")
         }
     }

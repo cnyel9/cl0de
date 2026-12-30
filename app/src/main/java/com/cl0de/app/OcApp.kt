@@ -1,13 +1,21 @@
 package com.cl0de.app
 
+import com.cl0de.app.data.Sync
+import coil3.request.allowHardware
+import com.cl0de.app.data.BugReport
+import com.cl0de.app.runtime.OcUpdater
+import com.cl0de.app.data.I18n
+import com.cl0de.app.data.Integrations
+import com.cl0de.app.data.LangMaker
 import android.app.Application
 import com.cl0de.app.api.EventHub
 import com.cl0de.app.api.OpenCodeApi
+import com.cl0de.app.data.Brain
 import com.cl0de.app.data.Catalog
-import com.cl0de.app.data.DeepModels
-import com.cl0de.app.data.MiMoModels
 import com.cl0de.app.data.LiveNotify
 import com.cl0de.app.data.PhoneBridge
+import com.cl0de.app.data.PhoneControl
+import com.cl0de.app.data.Widgets
 import com.cl0de.app.data.Devices
 import com.cl0de.app.data.ChatHub
 import com.cl0de.app.data.Memory
@@ -29,6 +37,8 @@ class OcApp : Application() {
         // our own toolbar over selected text (Copy / Select all / Reply / Read aloud), via LocalTextToolbar
         androidx.compose.foundation.ComposeFoundationFlags.isNewContextMenuEnabled = false
         super.onCreate()
+        // pictures the processor can draw too: ScreenGuard needs that, and a chip-only one would crash it
+        coil3.SingletonImageLoader.setSafe { ctx -> coil3.ImageLoader.Builder(ctx).allowHardware(false).build() }
         Graph.init(this)
     }
 }
@@ -36,8 +46,14 @@ class OcApp : Application() {
 /** Single place where dependencies are wired up: the app is small, no DI framework needed. */
 object Graph {
     lateinit var app: Application
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // one failed background job (a dropped connection, a file gone) shows as a toast instead of closing the app
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+        android.util.Log.e("Cl0de", "background job failed", e) // i18n-ignore
+        if (::chats.isInitialized) chats.toasts.tryEmit(e.message?.take(200) ?: "Something went wrong")
+    })
     lateinit var prefs: Prefs
+    /** False in UI previews, where the app never started. */
+    fun isPrefsReady() = ::prefs.isInitialized
     lateinit var paths: RuntimePaths
     lateinit var runtime: RuntimeController
     lateinit var devices: Devices
@@ -46,54 +62,61 @@ object Graph {
     lateinit var chats: ChatHub
     lateinit var usage: UsageTracker
     lateinit var catalog: Catalog
+    lateinit var ocUpdater: OcUpdater
 
     fun init(a: Application) {
         app = a
+        BugReport.recordCrashes(a)
         prefs = Prefs(a)
+        LangMaker.load()
+        I18n.lang = prefs.language
         paths = RuntimePaths(a)
+        // the ad build's demo chats live outside git; by name, so a clean checkout builds without them
+        if (BuildConfig.DEMO) runCatching { Class.forName("com.cl0de.app.DemoSeed").let { it.getMethod("apply", Application::class.java).invoke(it.getField("INSTANCE").get(null), a) } }
         devices = Devices(prefs)
         api = OpenCodeApi(prefs)
         runtime = RuntimeController(a, paths, prefs, api)
-        // Deep fresh-install seed: the verdict is latched once, here, before any
-        // refresh or inference can change the evidence it rests on. A single new
-        // pref key proves nothing (an old user's prefs file survives the update
-        // and reads the same as a fresh install's), so "fresh" needs every
-        // never-used signal at once: never onboarded, no model ever selected,
-        // the runtime never installed, and no global config in the rootfs or in
-        // the vault. The latch only ever sets pending; execution clears it.
-        if (!prefs.deepSeedDone && !prefs.deepSeedPending) {
-            val configInRootfs = paths.host("/root/.config/opencode/opencode.jsonc").exists()
-            val configInVault = java.io.File(paths.rootfs.parentFile, "vault/root/.config/opencode/opencode.jsonc").exists()
-            if (!prefs.onboarded && !prefs.hasModel && !prefs.runtimeReady && !configInRootfs && !configInVault) {
-                prefs.deepSeedPending = true
-            }
+        // a fresh install gets the welcome even when Android brought the settings back from its backup (they carry
+        // "onboarded" from the old install, so the first launch went straight to the home screen). An update doesn't
+        // count: only an install whose first and last install times are the same. The mark lives outside the backup.
+        val install = a.getSharedPreferences("install", android.content.Context.MODE_PRIVATE)
+        if (!install.getBoolean("seen", false)) {
+            runCatching { a.packageManager.getPackageInfo(a.packageName, 0) }.getOrNull()?.let { if (it.firstInstallTime == it.lastUpdateTime) prefs.onboarded = false }
+            install.edit().putBoolean("seen", true).apply()
         }
         // people who used the app before the welcome screen existed don't see it again
         if (!prefs.onboarded && paths.rootfsReady && prefs.loginSeen) prefs.onboarded = true
+        // no local server on this phone: no sign-in screen for it, but the welcome is shown (it used to be skipped,
+        // which left these phones without one; those that skipped it and never gave a name get it once now)
+        if (!paths.localSupported) {
+            prefs.loginSeen = true
+            if (!prefs.welcomeOffered) { if (prefs.userName.isBlank()) prefs.onboarded = false; prefs.welcomeOffered = true }
+        }
         events = EventHub(api, runtime)
         chats = ChatHub(api, events, prefs)
-        usage = UsageTracker(a, api, prefs, events)
+        // the catalog first: the usage tracker asks it for the plan of the model in use as soon as it's made
         catalog = Catalog(api, prefs, events)
+        usage = UsageTracker(a, api, prefs, events)
         events.start(scope)
         chats.start()
         catalog.start()
         usage.start()
+        ocUpdater = OcUpdater(runtime, scope).also { it.start() }
+        Sync.start(a)
         Scheduler.load(a)
         PhoneBridge.start()
+        PhoneControl.start()
+        scope.launch(Dispatchers.IO) { Widgets.load() }
         LiveNotify.start()
         // the server is up: connect the "phone" MCP to it (the config entry changes only when needed)
         scope.launch { runtime.state.collect { if (it is com.cl0de.app.runtime.RuntimeState.Running) PhoneBridge.register() } }
-        // the server is up: the Deep provider registers itself (and seeds the
-        // fresh-install default); the sync verifies itself and retries on the
-        // next Running when it didn't land
-        scope.launch { runtime.state.collect { if (it is com.cl0de.app.runtime.RuntimeState.Running) DeepModels.syncProvider() } }
-        // the server is up: the MiMo provider registers itself the same way
-        // (no default seeding; Deep's default stays untouched)
-        scope.launch { runtime.state.collect { if (it is com.cl0de.app.runtime.RuntimeState.Running) MiMoModels.syncProvider() } }
         Memory.sync()
-        com.cl0de.app.data.AppLang.applyRule()
+        if (paths.rootfsReady) Brain.install()
         Vault.restore()
         Vault.reconcileAccount()
         scope.launch(Dispatchers.IO) { while (true) { Vault.save(); Vault.reconcileAccount(); delay(30_000) } }
+        // a language being made (or changed) in a chat shows up within seconds
+        scope.launch(Dispatchers.IO) { while (true) { runCatching { LangMaker.pull() }; delay(4_000) } }
+        scope.launch(Dispatchers.IO) { Integrations.installSkill(); Integrations.watch() }
     }
 }

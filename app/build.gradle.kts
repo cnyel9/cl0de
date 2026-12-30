@@ -15,9 +15,11 @@ android {
         // and with targetSdk >= 29 Android forbids exec from app_data_file (same as Termux).
         // The APK is distributed as a file, not through Play.
         targetSdk = 28
-        versionCode = 22
-        versionName = "0.0.4"
-        ndk { abiFilters += "arm64-v8a" }
+        versionCode = 40
+        versionName = "0.1.0 test"
+        // -Pabi=armeabi-v7a: a build for 32-bit phones without proot, it only connects to a computer
+        ndk { abiFilters += (findProperty("abi") as String? ?: "arm64-v8a") }
+        buildConfigField("boolean", "DEMO", "false")
     }
 
     // targetSdk 28: see above; not an error for an APK outside Play
@@ -53,6 +55,15 @@ android {
                 signingConfigs.getByName("debug")
             }
         }
+        // Ad build: installs next to the real app, filled with demo chats and memory, talks to promo-almost/demo-server
+        create("demo") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".demo"
+            // run-as works: the recording script puts drafts and settings straight into its prefs
+            isDebuggable = true
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "DEMO", "true")
+        }
     }
 
     buildFeatures { compose = true; buildConfig = true }
@@ -70,7 +81,11 @@ android {
         resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin")
     }
 
-    testOptions { unitTests.isReturnDefaultValues = true }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        // the screen shots tests (Robolectric) draw with the app's own fonts and pictures
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -83,14 +98,21 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    // sherpa-onnx for offline dictation (Whisper). The AAR is not in git: the build
+    // workflow downloads the official 2.0.1 release and verifies its sha256.
+    implementation(files("libs/sherpa-onnx-2.0.1.aar"))
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
+    implementation(libs.coil.svg)
     implementation(libs.gms.code.scanner)
     implementation(libs.androidx.fragment)
-    // Offline speech recognition (sherpa-onnx v2.0.1, official release AAR as a
-    // local file: deterministic for CI, unlike JitPack. Only arm64-v8a is packed,
-    // see the abiFilters in defaultConfig.)
-    implementation(files("libs/sherpa-onnx-2.0.1.aar"))
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     testImplementation(libs.junit)
+    // pictures of screens without a phone: build/shots (TopBarShotsTest)
+    testImplementation("org.robolectric:robolectric:4.17")
+    testImplementation(platform(libs.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

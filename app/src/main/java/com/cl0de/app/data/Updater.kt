@@ -1,5 +1,6 @@
 package com.cl0de.app.data
 
+import com.cl0de.app.ui.openIn
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -30,12 +31,12 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
- * Updates from GitHub releases: it checks cnyel9/cl0de on every launch and
- * every return to the app, compares the version with the installed one,
- * downloads the APK on "Install" and hands it to the system installer.
+ * Updates from GitHub releases: every few hours it checks cnyel9/cl0de,
+ * compares the version with the installed one, downloads the APK on "Install" and hands it to the system installer.
  */
 object Updater {
     const val REPO = "cnyel9/cl0de"
+    private const val EVERY_MS = 60 * 60 * 1000L
 
     data class Release(val tag: String, val name: String, val notes: String, val apkUrl: String, val size: Long, val page: String)
 
@@ -55,9 +56,12 @@ object Updater {
 
     val current: String get() = BuildConfig.VERSION_NAME
 
-    /** Auto check: on every launch and every resume, unthrottled, and only if it's on. [check] itself refuses to run twice at once. */
+    /** Auto check on launch and on every return to the app: at most once an hour and only if it's on. */
     fun autoCheck() {
-        if (!Graph.prefs.updateAuto) return
+        val p = Graph.prefs
+        if (!p.updateAuto || System.currentTimeMillis() - p.updateCheckedAt < EVERY_MS) return
+        // never in the middle of a download or install, and an update already found stays found
+        if (state.value is State.Downloading || state.value is State.Installing || state.value is State.Available) return
         check()
     }
 
@@ -70,24 +74,29 @@ object Updater {
                     Graph.prefs.updateCheckedAt = System.currentTimeMillis()
                     if (r != null && compare(r.tag, current) > 0) State.Available(r) else State.UpToDate
                 },
-                onFailure = { State.Failed(it.message ?: "Could not reach GitHub") },
+                onFailure = { State.Failed(friendly(it)) },
             )
         }
     }
 
     private fun latest(): Release? {
         val req = Request.Builder().url("https://api.github.com/repos/$REPO/releases?per_page=10")
-            .header("Accept", "application/vnd.github+json").header("User-Agent", "opencode-mobile").build()
+            .header("Accept", "application/vnd.github+json").header("User-Agent", "cl0de").build()
         val body = http.newCall(req).execute().use { r ->
+            // 403/429: the API's limit of 60 checks an hour per address, which a whole mobile network shares
+            if (r.code == 403 || r.code == 429) return fromFeed()
             if (!r.isSuccessful) error("GitHub answered HTTP ${r.code}")
             r.body.string()
         }
         return Json.parseToJsonElement(body).jsonArray.mapNotNull { e ->
             val o = e.jsonObject
             if (o["draft"]?.jsonPrimitive?.boolean == true) return@mapNotNull null
-            // prereleases are never offered: with a check on every resume, a test release must not reach every install
+            // test builds are prereleases: they must never be offered to every install
             if (o["prerelease"]?.jsonPrimitive?.boolean == true) return@mapNotNull null
-            val apk = (o["assets"] as? JsonArray)?.map { it.jsonObject }?.firstOrNull { it.str("name").endsWith(".apk") } ?: return@mapNotNull null
+            // the main APK only: never a "-armv7" one. 32-bit phones update by hand (their build is zipped in releases)
+            if (android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return@mapNotNull null
+            val apk = (o["assets"] as? JsonArray)?.map { it.jsonObject }
+                ?.firstOrNull { val n = it.str("name"); n.endsWith(".apk") && !n.contains("-armv7") } ?: return@mapNotNull null
             Release(
                 tag = o.str("tag_name"), name = o.str("name").ifBlank { o.str("tag_name") }, notes = o.str("body"),
                 apkUrl = apk.str("browser_download_url"), size = apk["size"]?.jsonPrimitive?.long ?: 0, page = o.str("html_url"),
@@ -95,14 +104,55 @@ object Updater {
         }.maxWithOrNull { a, b -> compare(a.tag, b.tag) }
     }
 
+    /**
+     * The releases feed is a plain page with no such limit. It has no file list, so the APK is the one the
+     * release workflow names "cl0de-<tag>.apk", and the notes are shown without formatting. The feed carries
+     * no prerelease flag, so tags with a stage marker (test/beta/alpha/rc) are filtered out by name instead:
+     * the API path above is the one that can tell for sure.
+     */
+    private fun fromFeed(): Release? {
+        if (android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return null
+        val req = Request.Builder().url("https://github.com/$REPO/releases.atom").header("User-Agent", "cl0de").build()
+        val xml = http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) error("GitHub answered HTTP ${r.code}")
+            r.body.string()
+        }
+        return Regex("<entry>(.*?)</entry>", RegexOption.DOT_MATCHES_ALL).findAll(xml).mapNotNull { m ->
+            val e = m.groupValues[1]
+            val tag = Regex("/releases/tag/([^\"]+)\"").find(e)?.groupValues?.get(1) ?: return@mapNotNull null
+            if (Regex("(?i)(test|beta|alpha|rc)").containsMatchIn(tag)) return@mapNotNull null
+            val title = Regex("<title>(.*?)</title>", RegexOption.DOT_MATCHES_ALL).find(e)?.groupValues?.get(1).orEmpty()
+            val notes = Regex("<content[^>]*>(.*?)</content>", RegexOption.DOT_MATCHES_ALL).find(e)?.groupValues?.get(1).orEmpty()
+            Release(
+                tag = tag, name = unescape(title).ifBlank { tag },
+                notes = unescape(unescape(notes).replace("<li>", "- ").replace(Regex("<[^>]+>"), "")).replace(Regex("\n{3,}"), "\n\n").trim(),
+                apkUrl = "https://github.com/$REPO/releases/download/$tag/cl0de-$tag.apk", size = 0,
+                page = "https://github.com/$REPO/releases/tag/$tag",
+            )
+        }.maxWithOrNull { a, b -> compare(a.tag, b.tag) }
+    }
+
+    private fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+
+    /** What went wrong in words a person can act on, not "HTTP 403". */
+    private fun friendly(e: Throwable): String {
+        val m = e.message.orEmpty()
+        return when {
+            m.contains("403") || m.contains("429") -> "GitHub limits how often a network can check. Try again in an hour."
+            m.contains("HTTP 5") -> "GitHub is having trouble right now. Try again later." // i18n-ignore
+            e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.io.IOException -> "No connection to GitHub. Check the internet and try again."
+            else -> m.ifBlank { "Could not reach GitHub" }
+        }
+    }
+
     private fun JsonObject.str(k: String) = this[k]?.jsonPrimitive?.content.orEmpty()
 
-    /** "v0.0.1-beta-3" vs "0.0.1 beta-2": numbers first, then the stage (alpha < beta < rc < test < release) and its number. "test" ranks below release so a "0.0.3 test" build is offered the plain "0.0.3" release. */
+    /** "v0.0.1-beta-3" vs "0.0.1 beta-2": numbers first, then the stage (alpha < beta < rc < test < release), its number and a fix after it (beta-5.1, "beta-5 fix-1"). Test sits below the plain release so a "0.1.0 test" build is offered the plain "0.1.0". */
     fun compare(a: String, b: String): Int {
         fun key(v: String): List<Int> {
-            val m = Regex("""(\d+)\.(\d+)(?:\.(\d+))?(?:[\s._-]*(alpha|beta|rc|test)[\s._-]*(\d+)?)?""", RegexOption.IGNORE_CASE).find(v) ?: return listOf(0, 0, 0, 0, 0)
+            val m = Regex("""(\d+)\.(\d+)(?:\.(\d+))?(?:[\s._-]*(alpha|beta|rc|test)[\s._-]*(\d+)?(?:(?:\.|[\s._-]*fix[\s._-]*)(\d+))?)?""", RegexOption.IGNORE_CASE).find(v) ?: return listOf(0, 0, 0, 0, 0, 0)
             val stage = when (m.groupValues[4].lowercase()) { "alpha" -> 0; "beta" -> 1; "rc" -> 2; "test" -> 3; else -> 4 }
-            return listOf(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toIntOrNull() ?: 0, stage, m.groupValues[5].toIntOrNull() ?: 0)
+            return listOf(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toIntOrNull() ?: 0, stage, m.groupValues[5].toIntOrNull() ?: 0, m.groupValues[6].toIntOrNull() ?: 0)
         }
         val ka = key(a); val kb = key(b)
         for (i in ka.indices) if (ka[i] != kb[i]) return ka[i].compareTo(kb[i])
@@ -112,7 +162,7 @@ object Updater {
     /** Whether APKs can be installed: Android asks for "Install unknown apps" permission once. */
     fun canInstall(ctx: Context) = Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls()
 
-    fun openInstallPermission(ctx: Context) = ctx.startActivity(
+    fun openInstallPermission(ctx: Context) = ctx.openIn(
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 
@@ -160,7 +210,7 @@ object Updater {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")
                     val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                    ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    ctx.openIn(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
                 PackageInstaller.STATUS_SUCCESS -> state.value = State.UpToDate
                 PackageInstaller.STATUS_FAILURE_ABORTED -> state.value = if (r != null) State.Available(r) else State.Idle

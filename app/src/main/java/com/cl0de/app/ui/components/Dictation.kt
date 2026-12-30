@@ -39,11 +39,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.cl0de.app.Graph
+import com.cl0de.app.data.I18n
 import com.cl0de.app.data.OfflineRecorder
 import com.cl0de.app.data.OfflineSpeech
 import com.cl0de.app.data.SVoice
 import com.cl0de.app.data.Speech
 import com.cl0de.app.ui.theme.Ic
+import com.cl0de.app.ui.theme.Mo
 import com.cl0de.app.ui.theme.Oc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,9 @@ class Dictation(private val ctx: Context) {
 
     private var rec: SpeechRecognizer? = null
     private var lastPush = 0L
+    /** When the last level came in, for the bars to glide between steps. */
+    var pushedAt = 0L
+        private set
     /** Set after the first client/network failure: the rest of this session listens offline. */
     private var offlineRetry = false
 
@@ -184,6 +189,16 @@ class Dictation(private val ctx: Context) {
 
     private fun listen() { if (active && mode == Mode.System) runCatching { rec?.startListening(Speech.recognizerIntent(offlineRetry)) } }
 
+    /** Language on the fly: what was said so far stays. The system recognizer restarts in the other
+     *  language; offline Whisper reads the language when it transcribes, so only the setting moves. */
+    fun switchLang() {
+        Graph.prefs.speechLang = if (Speech.tag().startsWith("en")) Speech.auto().takeIf { !it.startsWith("en") } ?: "ru-RU" else "en-US"
+        if (mode != Mode.System) return
+        if (partial.isNotBlank()) { done = listOf(done, partial).filter { it.isNotBlank() }.joinToString(" "); partial = "" }
+        runCatching { rec?.cancel() }
+        listen()
+    }
+
     /** Human message for a recognizer error code, in the app language. Raw codes are never shown. */
     private fun errorText(error: Int): String = when (error) {
         SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_SERVER -> SVoice.serviceProblem
@@ -214,6 +229,7 @@ class Dictation(private val ctx: Context) {
         if (now - lastPush < 55) { levels[levels.lastIndex] = maxOf(levels.last(), v); return }
         lastPush = now
         levels.removeAt(0); levels.add(v)
+        pushedAt = now
     }
 
     private val listener = object : RecognitionListener {
@@ -230,11 +246,15 @@ class Dictation(private val ctx: Context) {
                 SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_NETWORK ->
                     if (!offlineRetry) { offlineRetry = true; listen() }
                     else { Graph.chats.toasts.tryEmit(errorText(error)); stop() }
+                SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER, 11 ->
+                    { Graph.chats.toasts.tryEmit(I18n.t("Dictation needs the internet right now")); stop() }
+                12, 13 -> { Graph.chats.toasts.tryEmit(I18n.t("Dictation in this language isn't available on this phone")); stop() }
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> { Graph.chats.toasts.tryEmit(SVoice.micNeeded); stop() }
                 else -> { Graph.chats.toasts.tryEmit(errorText(error)); stop() }
             }
         }
         override fun onResults(results: Bundle?) {
+            offlineRetry = false
             val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             if (t.isNotBlank()) done = listOf(done, t).filter { it.isNotBlank() }.joinToString(" ")
             partial = ""
@@ -276,7 +296,7 @@ fun DictationBar(d: Dictation, onCancel: () -> Unit, onDone: () -> Unit, onSend:
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SmallButton(SVoice.downloadModel, { d.startDownload() }, filled = true)
                     Spacer(Modifier.width(8.dp))
-                    SmallButton(com.cl0de.app.data.S.cancel, onCancel)
+                    SmallButton(I18n.t("Cancel"), onCancel)
                 }
             }
             return
@@ -306,16 +326,48 @@ fun DictationBar(d: Dictation, onCancel: () -> Unit, onDone: () -> Unit, onSend:
         IconBtn(Ic.Close, onCancel, size = 40.dp, bg = c.surfaceHigh, tint = c.textDim)
         Spacer(Modifier.width(12.dp))
         val bar = c.text
+        // the voice as a soft ribbon of bars: they grow out of dots from the middle when it starts, glide left
+        // instead of jumping a step, ease toward each new level, and breathe a little while you are quiet
+        val grow = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(Unit) { grow.animateTo(1f, androidx.compose.animation.core.tween(Mo.SCREEN, easing = Mo.Out)) }
+        val shown = remember { FloatArray(d.levels.size) }
+        var frame by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(d.active) {
+            var seen = d.pushedAt
+            while (d.active) androidx.compose.runtime.withFrameMillis {
+                // a new level came in: the bars moved one step left, so do the eased heights
+                if (d.pushedAt != seen) { seen = d.pushedAt; System.arraycopy(shown, 1, shown, 0, shown.size - 1) }
+                for (i in shown.indices) shown[i] += ((d.levels.getOrElse(i) { 0f }) - shown[i]) * 0.35f
+                frame = System.currentTimeMillis()
+            }
+        }
         Canvas(Modifier.weight(1f).height(32.dp)) {
-            val n = d.levels.size
+            val t = frame
+            val n = shown.size
             val step = size.width / n
             val w = (step * 0.5f).coerceAtMost(4.dp.toPx())
-            d.levels.forEachIndexed { i, v ->
+            // part of a step already travelled since the last level came in
+            val glide = ((t - d.pushedAt).coerceIn(0L, 55L) / 55f) * step
+            val mid = (n - 1) / 2f
+            for (i in 0 until n) {
+                val fromMid = kotlin.math.abs(i - mid) / mid
+                val g = ((grow.value * 1.4f - fromMid * 0.4f)).coerceIn(0f, 1f)
+                val breath = 0.06f + 0.05f * ((kotlin.math.sin(t / 260.0 + i * 0.45).toFloat() + 1f) / 2f)
+                val v = maxOf(shown[i], breath) * g
                 val h = (size.height * v).coerceAtLeast(w)
-                drawRoundRect(bar.copy(alpha = 0.35f + 0.65f * (i.toFloat() / n)), Offset(i * step + (step - w) / 2, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
+                val x = i * step + (step - w) / 2 - glide + step
+                if (x < -w || x > size.width) continue
+                // the edges fade so bars slide in and out rather than pop
+                val edge = (minOf(x, size.width - x - w) / (step * 3)).coerceIn(0f, 1f)
+                drawRoundRect(bar.copy(alpha = (0.35f + 0.65f * (i.toFloat() / n)) * edge), Offset(x, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
             }
         }
         Spacer(Modifier.width(10.dp))
+        // the language being listened for; a tap switches it
+        Box(Modifier.clip(Oc.pill).background(c.surfaceHigh).tap(onClick = { d.switchLang() }).padding(horizontal = 9.dp, vertical = 5.dp)) {
+            Txt(Speech.tag().take(2).uppercase(), size = 12.sp, color = c.text, family = Oc.mono)
+        }
+        Spacer(Modifier.width(8.dp))
         Txt("%d:%02d".format(secs / 60, secs % 60), size = 14.sp, color = c.textDim, family = Oc.mono)
         Spacer(Modifier.width(10.dp))
         IconBtn(Ic.Check, onDone, size = 40.dp, bg = c.surfaceHigh)

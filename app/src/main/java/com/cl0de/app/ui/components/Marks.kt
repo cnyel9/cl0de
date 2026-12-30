@@ -1,0 +1,35 @@
+package com.cl0de.app.ui.components
+
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
+import com.cl0de.app.ui.theme.MarkFamily
+import com.cl0de.app.ui.theme.MarkTracking
+import com.cl0de.app.ui.theme.Oc
+
+/**
+ * A wordmark in the almost manner: typ0 Display Bold, lowercase, tight, the last letter pale, as if
+ * the word were almost written.
+ */
+@Composable
+fun Mark(word: String, size: TextUnit, modifier: Modifier = Modifier, ink: Color = Oc.c.text, faint: Color = Oc.c.textDim.copy(alpha = 0.55f)) {
+    Text(
+        buildAnnotatedString {
+            append(word.dropLast(1))
+            withStyle(SpanStyle(color = faint)) { append(word.takeLast(1)) }
+        },
+        modifier, color = ink, fontSize = size, fontFamily = MarkFamily, letterSpacing = MarkTracking.em, maxLines = 1,
+    )
+}
+
+@Composable
+fun CloudMark(size: TextUnit, modifier: Modifier = Modifier) = Mark("Cl0de", size, modifier)
+
+@Composable
+fun AlmostMark(size: TextUnit, modifier: Modifier = Modifier, ink: Color = Oc.c.text) = Mark("almost", size, modifier, ink)

@@ -29,11 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.AppLang
+import com.cl0de.app.data.I18n
 import com.cl0de.app.data.OfflineCatalog
 import com.cl0de.app.data.OfflineModel
 import com.cl0de.app.data.OfflineModels
-import com.cl0de.app.data.S
 import com.cl0de.app.data.SOffline
 import com.cl0de.app.runtime.LlamaState
 import com.cl0de.app.ui.Nav
@@ -56,7 +55,7 @@ import kotlinx.coroutines.launch
 
 private fun fmtGb(v: Double): String {
     val raw = if (v == v.toLong().toDouble()) v.toLong().toString() else "%.1f".format(v)
-    return if (AppLang.indonesian()) raw.replace('.', ',') else raw
+    return if (I18n.code == "id") raw.replace('.', ',') else raw
 }
 
 private fun mb(bytes: Long) = "%.0f MB".format(bytes / 1e6)
@@ -123,7 +122,7 @@ fun OfflineModelsScreen(nav: Nav) {
                             eng == OfflineModels.EngineState.Failed -> {
                                 Txt(SOffline.engineFailed, size = 16.sp, color = c.danger)
                                 Spacer(Modifier.height(12.dp))
-                                Pill(S.retry, { OfflineModels.setupEngine() })
+                                Pill(I18n.t("Retry"), { OfflineModels.setupEngine() })
                             }
                             else -> {
                                 Txt(SOffline.engineMissing, size = 16.sp, color = c.textDim, lineHeight = 23.sp)
@@ -147,9 +146,9 @@ fun OfflineModelsScreen(nav: Nav) {
 
     deleteTarget?.let { m ->
         OcDialog(
-            SOffline.deleteTitle, { deleteTarget = null }, S.delete,
+            SOffline.deleteTitle, { deleteTarget = null }, I18n.t("Delete"),
             { deleteTarget = null; OfflineModels.deleteModel(m) },
-            dismissText = S.cancel, danger = true,
+            dismissText = I18n.t("Cancel"), danger = true,
         ) { Txt(SOffline.deleteBody(m.displayName), size = 16.sp, color = c.textDim) }
     }
 }
@@ -208,14 +207,14 @@ private fun ModelCard(m: OfflineModel, ramBytes: Long, llama: LlamaState, tick: 
                             "${mb(dl.doneBytes)} / ${mb(dl.totalBytes)} · ${(dl.fraction * 100).toInt()}%",
                             size = 14.sp, color = c.textDim, modifier = Modifier.weight(1f),
                         )
-                        SmallButton(S.cancel, { OfflineModels.cancelDownload(m) })
+                        SmallButton(I18n.t("Cancel"), { OfflineModels.cancelDownload(m) })
                     }
                 }
                 dl != null && dl.failed -> {
                     Spacer(Modifier.height(12.dp))
                     Txt(SOffline.downloadFailed, size = 15.sp, color = c.danger)
                     Spacer(Modifier.height(8.dp))
-                    SmallButton(S.retry, { OfflineModels.downloadModel(m) })
+                    SmallButton(I18n.t("Retry"), { OfflineModels.downloadModel(m) })
                 }
                 downloaded -> {
                     Spacer(Modifier.height(12.dp))
@@ -238,7 +237,7 @@ private fun ModelCard(m: OfflineModel, ramBytes: Long, llama: LlamaState, tick: 
                         // delete is an icon-only button by request: no text label
                         IconBtn(
                             Ic.Trash, { onDelete(m) },
-                            modifier = Modifier.semantics { contentDescription = S.delete },
+                            modifier = Modifier.semantics { contentDescription = I18n.t("Delete") },
                             tint = c.danger, size = 40.dp, iconSize = 20.dp,
                         )
                     }

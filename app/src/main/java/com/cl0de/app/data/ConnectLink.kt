@@ -8,21 +8,22 @@ import com.cl0de.app.Graph
 
 /**
  * Connecting to a computer by QR code. The code holds a link
- * `Cl0de://connect?n=<name>&u=<server address>&p=<password>`, shown by `tools/connect-qr.sh`
+ * `cl0de://connect?n=<name>&u=<server address>&p=<password>`, shown by `tools/connect-qr.sh`
  * (and later by the desktop app). Scanned in the app or opened as a link:
  * first we ask "connect?", and only then add the device.
  */
 object ConnectLink {
-    data class Offer(val name: String, val url: String, val password: String)
+    /** [session]: the chat open on the computer when the code was shown; it opens right after connecting. */
+    data class Offer(val name: String, val url: String, val password: String, val session: String? = null)
 
     /** Waits for confirmation in the dialog (Root). */
     var pending by mutableStateOf<Offer?>(null)
 
     fun parse(raw: String): Offer? = runCatching {
         val u = Uri.parse(raw.trim())
-        if (!u.scheme.equals("cl0de", true) || !u.host.equals("connect", true)) return null
+        if (!(u.scheme.equals("cl0de", true) || u.scheme.equals("cl0udly", true)) || !u.host.equals("connect", true)) return null
         val url = u.getQueryParameter("u")?.takeIf { it.isNotBlank() } ?: return null
-        Offer(u.getQueryParameter("n").orEmpty(), Devices.normalize(url), u.getQueryParameter("p").orEmpty())
+        Offer(u.getQueryParameter("n").orEmpty(), Devices.normalize(url), u.getQueryParameter("p").orEmpty(), u.getQueryParameter("s")?.takeIf { it.isNotBlank() })
     }.getOrNull()
 
     /** A link or text from a QR code; false means it isn't a connect code. */

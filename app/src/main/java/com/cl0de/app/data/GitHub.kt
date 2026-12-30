@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 object GitHub {
     /** GitHub CLI's public client id: the token really does go to gh. */
     private const val CLIENT_ID = "178c6fc778ccc68e1d6a"
-    private const val SCOPES = "repo read:org gist workflow"
+    private const val SCOPES = "repo read:org gist workflow" // i18n-ignore
 
     val prompt = """
 # Git and GitHub
@@ -82,7 +82,7 @@ object GitHub {
     }
 
     private fun user(token: String): JsonObject {
-        val req = Request.Builder().url("https://api.github.com/user").header("Authorization", "Bearer $token").header("Accept", "application/vnd.github+json").build()
+        val req = Request.Builder().url("https://api.github.com/user").header("Authorization", "Bearer $token").header("Accept", "application/vnd.github+json").build() // i18n-ignore
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error("GitHub said ${r.code}")
             return json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject
@@ -131,7 +131,7 @@ object GitHub {
 
         state.value = State.Working("Installing git and GitHub CLI")
         val log = StringBuilder()
-        val install = "command -v git >/dev/null && command -v gh >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git gh ca-certificates)"
+        val install = "command -v git >/dev/null && command -v gh >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git gh ca-certificates; rc=\$?; apt-get clean; exit \$rc)"
         var rc = Graph.runtime.runGuest(listOf("/bin/bash", "-lc", install), timeoutSec = 1200) { line ->
             log.appendLine(line); state.value = State.Working("Installing git and GitHub CLI", line.take(80))
         }
@@ -266,7 +266,7 @@ object GitHub {
         try {
             if (!Graph.paths.rootfsReady) { health.value = Health.EnvNotReady; return }
             health.value = Health.Checking
-            val install = "command -v git >/dev/null && command -v gh >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git gh ca-certificates)"
+            val install = "command -v git >/dev/null && command -v gh >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git gh ca-certificates; rc=\$?; apt-get clean; exit \$rc)"
             val (rcI, outI) = guestBash(install, timeoutSec = 1200)
             if (rcI == -1) { health.value = Health.Unreachable(lastLine(outI)); return }
             if (rcI != 0) { health.value = Health.Broken(lastLine(outI)); return }

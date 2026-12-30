@@ -44,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +56,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.cl0de.app.Graph
-import com.cl0de.app.data.SAcct
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.Route
 import com.cl0de.app.ui.components.Ico
@@ -72,15 +73,21 @@ import kotlinx.coroutines.launch
 
 /** Saves the OpenCode account key on the server: it works for both Zen and Go. */
 suspend fun connectAccount(key: String, method: String) {
+    // on a slow phone the server may still be starting (#39): wait for it rather than fail on the first try
+    if (!Graph.devices.isRemote) kotlinx.coroutines.withTimeoutOrNull(120_000) { while (Graph.api.healthVersion() == null) delay(1_500) }
     Graph.api.setApiKey("opencode", key)
     runCatching { Graph.api.setApiKey("opencode-go", key) }
-    runCatching { Graph.api.disposeAll() }
+    // signing in again brings back what was disconnected by hand
+    runCatching { com.cl0de.app.data.CustomProviders.enable("opencode") }
+    runCatching { com.cl0de.app.data.CustomProviders.enable("opencode-go") }
     Graph.prefs.signedIn = method
     Graph.prefs.loginSeen = true
-    runCatching { Graph.catalog.refresh() }
+    // the key is saved; reloading the model list may take a slow server minutes and must not hold the screen
+    val reload = Graph.scope.launch { runCatching { Graph.api.disposeAll() }; runCatching { Graph.catalog.refresh() } }
+    kotlinx.coroutines.withTimeoutOrNull(20_000) { reload.join() }
 }
 
-/** Sign-in screen: free models through a GitHub account (or Groq/OpenRouter), no subscription. */
+/** Sign-in screen: free models through a GitHub or Google account (or Groq/OpenRouter), no subscription. */
 @Composable
 fun LoginScreen(nav: Nav) {
     val c = Oc.c
@@ -94,10 +101,10 @@ fun LoginScreen(nav: Nav) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             PixelWordmark(Modifier.padding(horizontal = 12.dp))
             Spacer(Modifier.height(32.dp))
-            Rise(shown, 1) { Heading(SAcct.codeAndChatOnPhone, size = 28.sp, align = TextAlign.Center) }
+            Rise(shown, 1) { Heading("Code and chat, right on your phone", size = 28.sp, align = TextAlign.Center) }
             Spacer(Modifier.height(12.dp))
             Rise(shown, 2) {
-                Txt(SAcct.freeModelsNoAccount, size = 16.sp, color = c.textDim, align = TextAlign.Center, lineHeight = 23.sp)
+                Txt("Free models work without an account. Sign in to add more models: your keys and memory stay on this phone.", size = 16.sp, color = c.textDim, align = TextAlign.Center, lineHeight = 23.sp)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -105,17 +112,17 @@ fun LoginScreen(nav: Nav) {
                 Box(
                     Modifier.fillMaxWidth().height(56.dp).clip(Oc.pill).background(c.text).tap(onClick = { leave() }),
                     contentAlignment = Alignment.Center,
-                ) { Txt(SAcct.startWithoutAccount, size = 17.sp, color = c.bg, weight = FontWeight.Medium) }
+                ) { Txt("Start without an account", size = 17.sp, color = c.bg, weight = FontWeight.Medium) }
             }
-            freeProviders.filter { it.id == "github-copilot" }.forEachIndexed { i, p ->
+            freeProviders.filter { it.id == "github-copilot" || it.id == "google" }.forEachIndexed { i, p ->
                 Rise(shown, 4 + i) {
-                    ProviderButton(SAcct.continueWith(p.title), p.note, when (p.id) { "github-copilot" -> Brand.GitHub; else -> Brand.Key }) { nav.push(Route.Connect(p.id)) }
+                    ProviderButton("Continue with ${p.title}", p.note, when (p.id) { "github-copilot" -> Brand.GitHub; "google" -> Brand.Google; else -> Brand.Key }) { nav.push(Route.Connect(p.id)) }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.Center) {
-            Box(Modifier.clip(CircleShape).clickable { nav.push(Route.ConsoleLogin("")) }.padding(horizontal = 14.dp, vertical = 12.dp)) { Txt(SAcct.openCodeAccount, size = 15.sp, color = c.textDim) }
-            Box(Modifier.clip(CircleShape).clickable { nav.push(Route.Providers) }.padding(horizontal = 14.dp, vertical = 12.dp)) { Txt(SAcct.otherProviders, size = 15.sp, color = c.textDim) }
+            Box(Modifier.clip(CircleShape).clickable { nav.push(Route.ConsoleLogin("")) }.padding(horizontal = 14.dp, vertical = 12.dp)) { Txt("OpenCode account", size = 15.sp, color = c.textDim) }
+            Box(Modifier.clip(CircleShape).clickable { nav.push(Route.Providers) }.padding(horizontal = 14.dp, vertical = 12.dp)) { Txt("Other providers", size = 15.sp, color = c.textDim) }
         }
     }
 }
@@ -128,7 +135,7 @@ private fun Rise(shown: Boolean, step: Int, content: @Composable () -> Unit) {
     ) { content() }
 }
 
-private enum class Brand { GitHub, Email, Key }
+private enum class Brand { GitHub, Google, Email, Key }
 
 @Composable
 private fun ProviderButton(text: String, note: String, brand: Brand, onClick: () -> Unit) {
@@ -141,6 +148,12 @@ private fun ProviderButton(text: String, note: String, brand: Brand, onClick: ()
         Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
             when (brand) {
                 Brand.GitHub -> Ico(Ic.GitHub, size = 28.dp)
+                Brand.Google -> Box(Modifier.size(28.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Text(
+                        "G", fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                        style = androidx.compose.ui.text.TextStyle(brush = Brush.linearGradient(listOf(Color(0xFF4285F4), Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853)))),
+                    )
+                }
                 Brand.Email -> Ico(Ic.Mail, size = 26.dp)
                 Brand.Key -> Ico(Ic.Key, size = 26.dp)
             }

@@ -76,7 +76,7 @@ Skills are folders in $DIR, one per skill, each with a SKILL.md:
         val keep = mutableListOf<String>()
         var skip = false
         for (l in lines) {
-            val key = Regex("^([A-Za-z_-]+):").find(l)?.groupValues?.get(1)
+            val key = Regex("^([A-Za-z_-]+):").find(l)?.groupValues?.get(1) // i18n-ignore
             if (key != null) skip = key == "name" || key == "description"
             else if (l.isNotBlank() && !l.startsWith(" ") && !l.startsWith("\t")) skip = false
             if (!skip && l.isNotBlank()) keep += l
@@ -91,6 +91,33 @@ Skills are folders in $DIR, one per skill, each with a SKILL.md:
     }
 
     /** Fix the headers of skills already on disk (imported earlier or copied by hand). */
+    /**
+     * Skills that come with the app (assets/skills): 3D sites, websites, web animation. Each is copied once; a later
+     * version of the app replaces it only while it is still as the app left it, so a skill the user edited stays theirs.
+     */
+    fun seedBuiltin() {
+        val a = Graph.app.assets
+        // the ones copied before: deleted by the user, they don't come back
+        val seen = File(dir(), ".cl0udly-builtin-seen").also { dir().mkdirs() }
+        val had = runCatching { seen.readLines().toSet() }.getOrDefault(emptySet())
+        var wrote = false
+        a.list("skills").orEmpty().forEach { name ->
+            if (name in had && !File(dir(), name).exists()) return@forEach
+            val text = runCatching { a.open("skills/$name/SKILL.md").bufferedReader().use { it.readText() } }.getOrNull() ?: return@forEach
+            val d = File(dir(), name)
+            val md = File(d, "SKILL.md")
+            val mark = File(d, ".cl0udly-builtin")
+            val untouched = md.isFile && mark.isFile && mark.readText().trim() == md.readText().hashCode().toString()
+            if (md.exists() && !untouched) return@forEach
+            if (untouched && md.readText() == text) return@forEach
+            d.mkdirs(); md.writeText(text); mark.writeText(text.hashCode().toString())
+            if (name !in had) seen.appendText("$name\n")
+            wrote = true
+        }
+        // the running server reads skills only when it starts: new ones after an update stayed out of the "/" menu
+        if (wrote) changed()
+    }
+
     fun repairAll(): Boolean {
         var any = false
         dir().listFiles { f -> f.isDirectory }?.forEach { d ->
@@ -105,7 +132,7 @@ Skills are folders in $DIR, one per skill, each with a SKILL.md:
         s.lowercase().replace(Regex("[^a-z0-9а-яё]+"), "-").trim('-').take(64).ifBlank { "skill" }
 
     fun render(name: String, description: String, body: String): String =
-        "---\nname: $name\ndescription: \"" + description.replace("\n", " ").replace("\"", "\\\"").trim() + "\"\n---\n\n" + body.trim() + "\n"
+        "---\nname: $name\ndescription: \"" + description.replace("\n", " ").replace("\"", "\\\"").trim() + "\"\n---\n\n" + body.trim() + "\n" // i18n-ignore
 
     /** Save a skill; on rename the folder moves along with the other files. */
     fun save(name: String, description: String, body: String, oldName: String? = null): String {
@@ -154,7 +181,7 @@ Skills are folders in $DIR, one per skill, each with a SKILL.md:
             while (true) {
                 val e = z.nextEntry ?: break
                 val p = e.name.replace('\\', '/').trimStart('/')
-                if (!e.isDirectory && !p.split('/').any { it == ".." } && !p.startsWith("__MACOSX/")) entries[p] = z.readBytes()
+                if (!e.isDirectory && !p.split('/').any { it == ".." } && !p.startsWith("__MACOSX/")) entries[p] = z.readBytes() // i18n-ignore
                 if (entries.size > 2000) error("The archive is too big")
             }
         }
@@ -187,7 +214,7 @@ Skills are folders in $DIR, one per skill, each with a SKILL.md:
      * Instructions from ChatGPT (a custom GPT, "Custom instructions", a project) or from a Claude project, as a skill.
      */
     fun fromInstructions(name: String, description: String, instructions: String): String =
-        save(name, description.ifBlank { "Use when the user asks for ${name.replace('-', ' ')}." }, instructions)
+        save(name, description.ifBlank { "Use when the user asks for ${name.replace('-', ' ')}." }, instructions) // i18n-ignore
 
     /** The server reads skills when an instance starts: reload the list and the "/" menu. */
     private fun changed() {

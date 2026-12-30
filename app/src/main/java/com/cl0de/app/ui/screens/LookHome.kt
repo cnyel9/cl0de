@@ -41,7 +41,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
-import com.cl0de.app.data.SChat
 import com.cl0de.app.ui.components.Ico
 import com.cl0de.app.ui.components.Txt
 import com.cl0de.app.ui.components.tap
@@ -52,151 +51,58 @@ import java.util.Date
 import java.util.Locale
 
 /** Looks that have their own empty screen instead of the OpenCode label. */
-val lookHomes = setOf("hairline", "notebook", "messenger", "cards", "chatgpt")
+val lookHomes = setOf("chatgpt", "claude")
 
 private class Idea(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val prompt: String)
 
 private fun ideas(code: Boolean) = if (code) listOf(
-    Idea(Ic.Search, SChat.ideaExplain, SChat.ideaExplainSub, "Look around this project and explain how it is put together."),
-    Idea(Ic.Wrench, SChat.ideaFix, SChat.ideaFixSub, "Run the build, find what fails and fix it."),
-    Idea(Ic.ListCheck, SChat.ideaPlan, SChat.ideaPlanSub, "Help me plan a new feature for this project: "),
-    Idea(Ic.Diff, SChat.ideaReview, SChat.ideaReviewSub, "Review my uncommitted changes and point out problems."),
+    Idea(Ic.Search, "Explain", "this project", "Look around this project and explain how it is put together."),
+    Idea(Ic.Wrench, "Fix", "a failing build", "Run the build, find what fails and fix it."),
+    Idea(Ic.ListCheck, "Plan", "a new feature", "Help me plan a new feature for this project: "),
+    Idea(Ic.Diff, "Review", "my changes", "Review my uncommitted changes and point out problems."),
 ) else listOf(
-    Idea(Ic.Edit, SChat.ideaWrite, SChat.ideaWriteSub, "Help me write "),
-    Idea(Ic.Globe, SChat.ideaSearch, SChat.ideaSearchSub, "Search the web for "),
-    Idea(Ic.Sparkle, SChat.ideaBrainstorm, SChat.ideaBrainstormSub, "Brainstorm ideas for "),
-    Idea(Ic.Code, "Code", SChat.ideaCodeSub, "Write a small script that "),
+    Idea(Ic.Edit, "Write", "or edit a text", "Help me write "),
+    Idea(Ic.Globe, "Search", "the web", "Search the web for "),
+    Idea(Ic.Sparkle, "Brainstorm", "a few ideas", "Brainstorm ideas for "),
+    Idea(Ic.Code, "Code", "a small script", "Write a small script that "),
 )
 
 /** Empty screen for the look: each with its own character; tapping a suggestion puts the text in the input. */
 @Composable
 fun LookHome(id: String, code: Boolean, onPick: (String) -> Unit) {
     when (id) {
-        "hairline" -> HairlineHome(code, onPick)
-        "notebook" -> NotebookHome(code, onPick)
-        "messenger" -> MessengerHome(code, onPick)
-        "cards" -> CardsHome(code, onPick)
         "chatgpt" -> ChatGptHome(code, onPick)
+        "claude" -> ClaudeHome(code)
+    }
+}
+
+/**
+ * Alternative Claude: a small coral mark over one serif line in the middle, nothing else, like the app.
+ * The mark is Cl0de's own pixel cloud in coral, not Claude's logo.
+ */
+@Composable
+private fun ClaudeHome(code: Boolean) {
+    val c = Oc.c
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Canvas(Modifier.size(width = 48.dp, height = 28.dp)) {
+            val u = size.width / 12f
+            // the mascot's silhouette: a step on top, the body under it, two eyes cut out
+            fun cell(x: Int, y: Int, w: Int, h: Int) = drawRect(c.accent, androidx.compose.ui.geometry.Offset(x * u, y * u), androidx.compose.ui.geometry.Size(w * u, h * u))
+            cell(3, 0, 6, 2); cell(0, 2, 12, 5)
+            drawRect(c.bg, androidx.compose.ui.geometry.Offset(4 * u, 3 * u), androidx.compose.ui.geometry.Size(u, 2 * u))
+            drawRect(c.bg, androidx.compose.ui.geometry.Offset(7 * u, 3 * u), androidx.compose.ui.geometry.Size(u, 2 * u))
+        }
+        Spacer(Modifier.height(14.dp))
+        Txt(if (code) "What needs fixing?" else "Let's noodle", size = 28.sp, family = com.cl0de.app.ui.theme.SerifDisplay)
     }
 }
 
 // Hairline: mono label, a wide heading with one blue word, a list separated by 1px lines
 @Composable
-private fun HairlineHome(code: Boolean, onPick: (String) -> Unit) {
-    val c = Oc.c
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-        Txt(if (code) "OPENCODE / CODE" else "OPENCODE / CHAT", size = 11.sp, color = c.textDim, family = Oc.label)
-        Spacer(Modifier.height(14.dp))
-        Text(
-            buildAnnotatedString {
-                append(if (code) SChat.shipIt else SChat.readyWhen)
-                withStyle(SpanStyle(color = c.accent)) { append(if (code) SChat.shipToday else SChat.youAre) }
-            },
-            fontFamily = Oc.heading, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 36.sp, color = c.text,
-        )
-        Spacer(Modifier.height(26.dp))
-        ideas(code).forEach { i ->
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-            Row(Modifier.fillMaxWidth().tap(scale = 0.99f) { onPick(i.prompt) }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(i.title.uppercase(), Modifier.width(110.dp), size = 12.sp, family = Oc.label)
-                Txt(i.sub, Modifier.weight(1f), size = 15.sp, color = c.textDim, maxLines = 1)
-                Txt("→", size = 15.sp, color = c.textDim, family = Oc.label)
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
-    }
-}
-
-// Notebook: date in italics, a serif question, a thin rule and suggestion "lines"
-@Composable
-private fun NotebookHome(code: Boolean, onPick: (String) -> Unit) {
-    val c = Oc.c
-    val date = remember { SimpleDateFormat("EEEE, d MMMM", if (com.cl0de.app.data.AppLang.indonesian()) Locale("id", "ID") else Locale.ENGLISH).format(Date()) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp)) {
-        Text(date, fontFamily = Oc.reply, fontStyle = FontStyle.Italic, fontSize = 15.sp, color = c.textDim)
-        Spacer(Modifier.height(8.dp))
-        Txt(if (code) SChat.whatBuilding else SChat.whatWrite, size = 30.sp, family = Oc.heading, lineHeight = 36.sp)
-        Spacer(Modifier.height(18.dp))
-        Box(Modifier.width(48.dp).height(2.dp).background(c.accent))
-        Spacer(Modifier.height(18.dp))
-        ideas(code).forEach { i ->
-            Row(Modifier.fillMaxWidth().tap(scale = 0.99f) { onPick(i.prompt) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt("—", size = 16.sp, color = c.accent, family = Oc.reply)
-                Spacer(Modifier.width(10.dp))
-                Text("${i.title} ${i.sub}", fontFamily = Oc.reply, fontStyle = FontStyle.Italic, fontSize = 17.sp, color = c.textDim)
-            }
-        }
-    }
-}
-
-// Messenger: the other person's "profile" and an empty chat with sticker greetings
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MessengerHome(code: Boolean, onPick: (String) -> Unit) {
-    val c = Oc.c
-    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(76.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
-            Txt("OC", size = 26.sp, color = Color.White, weight = FontWeight.SemiBold)
-        }
-        Spacer(Modifier.height(12.dp))
-        Txt("OpenCode", size = 21.sp, weight = FontWeight.SemiBold)
-        Txt(if (code) SChat.onlineReady else SChat.onlineStatus, size = 14.sp, color = c.link)
-        Spacer(Modifier.height(22.dp))
-        Column(
-            Modifier.clip(Oc.round(18.dp)).background(c.surface).padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Txt(SChat.noMessagesYet, size = 15.sp, weight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            Txt(SChat.sendOrTap, size = 14.sp, color = c.textDim, align = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ideas(code).forEach { i ->
-                    Txt(i.title, Modifier.clip(Oc.round(14.dp)).background(c.userBubble).tap { onPick(i.prompt) }.padding(horizontal = 12.dp, vertical = 7.dp), size = 14.sp)
-                }
-            }
-        }
-    }
-}
-
-// Cards: a 2×2 grid of suggestion cards
-@Composable
-private fun CardsHome(code: Boolean, onPick: (String) -> Unit) {
-    val c = Oc.c
-    val list = ideas(code)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
-        Txt(if (code) SChat.startTask else SChat.startSomething, Modifier.padding(start = 4.dp), size = 24.sp, family = Oc.heading, weight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        Txt(SChat.pickCard, Modifier.padding(start = 4.dp), size = 14.sp, color = c.textDim)
-        Spacer(Modifier.height(16.dp))
-        list.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { i ->
-                    Column(
-                        Modifier.weight(1f).clip(Oc.round(18.dp)).background(c.surface).border(1.dp, c.border, Oc.round(18.dp))
-                            .tap(scale = 0.97f) { onPick(i.prompt) }.padding(14.dp),
-                    ) {
-                        Box(Modifier.size(34.dp).clip(Oc.round(10.dp)).background(c.progressTrack), contentAlignment = Alignment.Center) {
-                            Ico(i.icon, tint = c.accent, size = 18.dp)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Txt(i.title, size = 16.sp, weight = FontWeight.SemiBold)
-                        Txt(i.sub, size = 14.sp, color = c.textDim, maxLines = 1)
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-    }
-}
-
-// ChatGPT: a short question in the center and suggestion chips
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
 private fun ChatGptHome(code: Boolean, onPick: (String) -> Unit) {
     val c = Oc.c
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Txt(if (code) SChat.whatWorking else SChat.whatHelp, size = 25.sp, family = Oc.heading, weight = FontWeight.SemiBold, align = TextAlign.Center)
+        Txt(if (code) "What are we working on?" else "What can I help with?", size = 25.sp, family = Oc.heading, weight = FontWeight.SemiBold, align = TextAlign.Center)
         Spacer(Modifier.height(26.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ideas(code).forEach { i ->

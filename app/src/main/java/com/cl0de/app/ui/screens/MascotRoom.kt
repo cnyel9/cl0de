@@ -1,5 +1,7 @@
 package com.cl0de.app.ui.screens
 
+import com.cl0de.app.ui.theme.Mo
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -8,11 +10,15 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.cl0de.app.data.I18n
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +32,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,13 +61,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.SMisc
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.components.CH
 import com.cl0de.app.ui.components.CW
 import com.cl0de.app.ui.components.CloudMood
 import com.cl0de.app.ui.components.CloudTalk
 import com.cl0de.app.ui.components.INK
+import com.cl0de.app.ui.components.Ico
 import com.cl0de.app.ui.components.IconBtn
 import com.cl0de.app.ui.components.PixelCloud
 import com.cl0de.app.ui.components.TopBar
@@ -80,11 +90,13 @@ private val LILAC = Color(0xFF9F9DF2)
 @Composable
 fun MascotRoom(nav: Nav) {
     val c = Oc.c
-    var playing by remember { mutableStateOf(false) }
+    var game by remember { mutableStateOf<String?>(null) }
+    // the back gesture leaves a game for the mini game page first, not the whole screen
+    androidx.activity.compose.BackHandler(game != null) { game = null }
     val statuses by Graph.chats.statuses.collectAsState()
     val busyId = statuses.entries.firstOrNull { it.value == "busy" || it.value == "retry" }?.key
     Column(Modifier.fillMaxSize().screenBackdrop("MascotRoom")) {
-        TopBar(if (playing) "Ping-pong" else "Cl0de", left = { IconBtn(Ic.Back, { if (playing) playing = false else nav.pop() }) })
+        TopBar(GAMES.firstOrNull { it.first == game }?.second ?: "Mini game", left = { IconBtn(Ic.Back, { if (game != null) game = null else nav.pop() }) })
         if (busyId != null) Row(
             Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Oc.round(14.dp)).border(1.dp, c.border, Oc.round(14.dp))
                 .tap(scale = 0.98f) { nav.openChat(busyId) }.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -92,60 +104,148 @@ fun MascotRoom(nav: Nav) {
         ) {
             com.cl0de.app.ui.components.Spinner(12.dp, color = c.accent, stroke = 1.5.dp)
             Spacer(Modifier.width(10.dp))
-            Txt(SMisc.yourTaskRunning, size = 14.sp, color = c.textDim, modifier = Modifier.weight(1f))
-            Txt(SMisc.backToChat, size = 14.sp, color = c.accent)
+            Txt("Your task is running", size = 14.sp, color = c.textDim, modifier = Modifier.weight(1f))
+            Txt("Back to chat", size = 14.sp, color = c.accent)
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (playing) Pong() else Room { playing = true }
+        AnimatedContent(
+            game, Modifier.weight(1f).fillMaxWidth(), label = "game",
+            transitionSpec = {
+                if (targetState != null) (fadeIn(tween(Mo.SMALL, easing = Mo.Out)) + scaleIn(tween(Mo.SMALL, easing = Mo.Out), initialScale = 0.97f)) togetherWith fadeOut(tween(Mo.TAP, easing = Mo.Out))
+                else fadeIn(tween(Mo.SMALL, easing = Mo.Out)) togetherWith (fadeOut(tween(Mo.TAP, easing = Mo.Out)) + androidx.compose.animation.scaleOut(tween(Mo.TAP, easing = Mo.Out), targetScale = 0.97f))
+            },
+        ) { shown ->
+            Box(Modifier.fillMaxSize()) { when (shown) {
+                "pong" -> Pong()
+                "rain" -> RainCatch()
+                "snake" -> CloudSnake()
+                "fly" -> FlyingCloud()
+                "connect4" -> ConnectFour()
+                "chess" -> ChessScreen()
+                "chess-history" -> ChessScreen("history")
+                else -> Room { game = it }
+            } }
         }
     }
 }
 
+/**
+ * The mini game page: the cloud itself on top, then chess, big, with the game in progress on its board;
+ * ping-pong with the cloud under it.
+ */
 @Composable
-private fun Room(onPlay: () -> Unit) {
+private fun Room(onPlay: (String) -> Unit) {
     val c = Oc.c
     var line by remember { mutableStateOf(CloudTalk.hello.random()) }
     var said by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var pets by remember { mutableIntStateOf(Graph.prefs.petCount.toIntOrNull() ?: 0) }
     fun say(s: String?) { if (s != null) { line = s; said = System.currentTimeMillis() } }
     // it chats to itself if we stay quiet for long
-    LaunchedEffect(Unit) {
+    com.cl0de.app.ui.theme.WhileStarted {
         while (true) {
             delay(4000)
             if (System.currentTimeMillis() - said > 14_000) say(CloudTalk.idle.random())
         }
     }
-    Column(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        // a line of speech: changes quickly, a bubble above the mascot
-        AnimatedContent(line, label = "say", transitionSpec = { (fadeIn(tween(90)) + scaleIn(tween(120), initialScale = 0.9f)) togetherWith fadeOut(tween(60)) }) { t ->
+    remember { com.cl0de.app.data.ChessGame.load(); 0 }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(8.dp))
+        AnimatedContent(line, label = "say", transitionSpec = { (fadeIn(tween(Mo.TAP, easing = Mo.Out)) + scaleIn(tween(Mo.SMALL, easing = Mo.Out), initialScale = 0.9f)) togetherWith fadeOut(tween(Mo.TAP, easing = Mo.Out)) }) { t ->
             Box(
-                Modifier.padding(horizontal = 32.dp).widthIn(max = 300.dp).heightIn(min = 48.dp).clip(Oc.round(16.dp)).background(c.surface)
-                    .border(1.dp, c.border, Oc.round(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.padding(horizontal = 16.dp).widthIn(max = 300.dp).heightIn(min = 44.dp).clip(Oc.round(16.dp)).background(c.surface)
+                    .border(1.dp, c.border, Oc.round(16.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
-            ) { Txt(t, size = 16.sp, align = TextAlign.Center, lineHeight = 22.sp) }
+            ) { Txt(t, size = 15.sp, align = TextAlign.Center, lineHeight = 21.sp) }
         }
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(20.dp))
         PixelCloud(Modifier.size(width = 200.dp, height = 136.dp), onReact = { e ->
             if (e == "pet") pets++
             say(CloudTalk.of(e))
         })
-        Spacer(Modifier.height(40.dp))
-        Txt(SMisc.pettedLine(pets, Graph.prefs.pongBest), size = 13.sp, color = c.textDim)
+        Spacer(Modifier.height(24.dp))
+        ChessShowcase(onPlay = { onPlay("chess") }, onHistory = { onPlay("chess-history") })
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.clip(CircleShape).background(c.text).tap(scale = 0.96f, onClick = onPlay).padding(horizontal = 22.dp, vertical = 12.dp)) {
-            Txt(SMisc.playPingPong, size = 16.sp, color = c.bg, weight = FontWeight.Medium)
+
+        // the one other game: ping-pong with the cloud itself, the one "Play with Cl0de while you wait" leads to
+        Column(Modifier.fillMaxWidth().clip(Oc.round(16.dp)).border(1.dp, c.border, Oc.round(16.dp))) {
+            GAME_CARDS.filter { it.first != "chess" }.forEachIndexed { index, (id, name, what) ->
+                if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+                MoreRow(name, what, { onPlay(id) }) {
+                    val ink = c.text; val dim = c.textDim; val accent = c.accent; val surface = c.surface; val dark = c.isDark
+                    Canvas(Modifier.fillMaxSize()) { drawGamePreview(id, ink, dim, accent, surface, dark) }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            Txt(I18n.t("Petted %d times, best ping-pong rally %s").format(pets, Graph.prefs.pongBest), size = 12.sp, color = c.textDim, raw = true, modifier = Modifier.padding(14.dp))
         }
-        Spacer(Modifier.height(10.dp))
-        Txt(SMisc.tapHoldPetShakePhone, size = 13.sp, color = c.textDim)
     }
 }
+
+/** Chess in full: the board of the game in progress (or a fresh one), what stands, and the way in. */
+@Composable
+private fun ChessShowcase(onPlay: () -> Unit, onHistory: () -> Unit) {
+    val c = Oc.c
+    val v = com.cl0de.app.data.ChessGame.version
+    val g = com.cl0de.app.data.ChessGame
+    val board = remember(v, g.current) { g.pos.board.copyOf() }
+    val going = g.hasGame && !g.finished
+    Column(Modifier.fillMaxWidth().clip(Oc.round(22.dp)).background(c.surface).border(1.dp, c.border, Oc.round(22.dp)).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(Oc.round(12.dp)).tap(scale = 0.99f) { onPlay() }) {
+            val surface = c.surface; val accent = c.accent
+            Canvas(Modifier.fillMaxSize()) { drawMiniBoard(board, g.hasGame && g.youBlack, surface, accent) }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Txt("Chess", size = 24.sp, weight = FontWeight.SemiBold)
+                Txt(
+                    if (g.hasGame) rivalLabel(g.rival, g.level) + ", " + I18n.t("%d moves").format((g.moves.size + 1) / 2) else I18n.t("Play against Cl0de or an AI model"),
+                    size = 13.sp, color = c.textDim, raw = true, maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f).clip(Oc.round(14.dp)).background(c.accent).tap { onPlay() }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+                Txt(if (going) "Continue" else "Play", size = 15.sp, color = c.bg, weight = FontWeight.SemiBold)
+            }
+            Row(
+                Modifier.clip(Oc.round(14.dp)).border(1.dp, c.border, Oc.round(14.dp)).tap { onHistory() }.padding(horizontal = 16.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Ico(Ic.Clock, tint = c.text, size = 18.dp)
+                Spacer(Modifier.width(6.dp))
+                Txt("History", size = 15.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreRow(title: String, sub: String, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    val c = Oc.c
+    Row(Modifier.fillMaxWidth().tap(scale = 0.99f, onClick = onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 56.dp, height = 44.dp).clip(Oc.round(10.dp)).background(c.surfaceHigh), contentAlignment = Alignment.Center) { icon() }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(title, size = 15.sp, weight = FontWeight.Medium)
+            Txt(sub, size = 12.sp, color = c.textDim, maxLines = 1)
+        }
+        Ico(Ic.ChevronRight, tint = c.textDim, size = 16.dp)
+    }
+}
+
+/** The games: id and name. */
+private val GAMES = GAME_CARDS.map { it.first to it.second } + ("chess-history" to "Chess")
 
 /**
  * Ping-pong: the mascot is the top paddle, you are the bottom one (drag with a finger). The ball speeds up with every
  * hit; the mascot is quick but not almighty. Miss and it cheers, score on it and it gets angry.
  */
 @Composable
-private fun Pong() {
+internal fun Pong() {
     val c = Oc.c
     val haptic = rememberHaptic()
     val d = LocalDensity.current
@@ -159,7 +259,7 @@ private fun Pong() {
     var him by remember { mutableIntStateOf(0) }
     var rally by remember { mutableIntStateOf(0) }
     var mood by remember { mutableStateOf(CloudMood.Idle) }
-    var line by remember { mutableStateOf(SMisc.readyDrag) }
+    var line by remember { mutableStateOf("Ready? Drag to move.") }
     LaunchedEffect(mood) { if (mood != CloudMood.Idle) { delay(900); mood = CloudMood.Idle } }
     var serveAt by remember { mutableLongStateOf(System.currentTimeMillis() + 900) }
     val ball = with(d) { 12.dp.toPx() }
@@ -169,7 +269,7 @@ private fun Pong() {
 
     fun serve(down: Boolean) {
         bx = w / 2; by = h * 0.45f
-        val speed = h * 0.55f
+        val speed = h * when (Graph.prefs.pongLevel) { "easy" -> 0.42f; "hard" -> 0.66f; else -> 0.55f }
         vx = speed * (if (Math.random() < 0.5) -0.45f else 0.45f); vy = if (down) speed else -speed
     }
 
@@ -185,7 +285,9 @@ private fun Pong() {
             if (vx == 0f && vy == 0f) { if (now >= serveAt) serve(true) else continue }
             // the mascot reaches for the ball, but at a limited speed, so it can be beaten
             val target = (bx / w).coerceIn(0.16f, 0.84f)
-            val maxStep = (0.7f + rally * 0.03f).coerceAtMost(1.15f) * dt
+            // the level (people asked: "I can't beat it"): easy is slow to reach, hard is almost always there
+            val lv = when (Graph.prefs.pongLevel) { "easy" -> 0.5f; "hard" -> 1.3f; else -> 1f }
+            val maxStep = ((0.7f + rally * 0.03f).coerceAtMost(1.15f) * lv) * dt
             cloud += (target - cloud).coerceIn(-maxStep, maxStep)
             bx += vx * dt; by += vy * dt
             if (bx < 0) { bx = 0f; vx = -vx }
@@ -256,9 +358,21 @@ private fun Pong() {
             Txt("$you", size = 28.sp, color = c.text, weight = FontWeight.SemiBold)
         }
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 20.dp), horizontalAlignment = Alignment.End) {
-            Txt(SMisc.rallyLabel(rally), size = 13.sp, color = c.textDim)
+            Txt("rally $rally", size = 13.sp, color = c.textDim)
         }
-        AnimatedContent(line, label = "pong-say", modifier = Modifier.align(Alignment.Center).padding(top = 120.dp), transitionSpec = { fadeIn(tween(90)) togetherWith fadeOut(tween(60)) }) { t ->
+        // the level, along the top: a tap switches it and starts the score again
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("easy" to "Easy", "normal" to "Normal", "hard" to "Hard").forEach { (k, label) ->
+                val on = Graph.prefs.pongLevel == k
+                Txt(
+                    label,
+                    Modifier.clip(androidx.compose.foundation.shape.CircleShape).then(if (on) Modifier.background(c.text.copy(alpha = 0.1f)) else Modifier)
+                        .clickable { Graph.prefs.pongLevel = k; you = 0; him = 0; rally = 0 }.padding(horizontal = 10.dp, vertical = 6.dp),
+                    size = 13.sp, color = if (on) c.text else c.textDim, weight = if (on) FontWeight.Medium else null,
+                )
+            }
+        }
+        AnimatedContent(line, label = "pong-say", modifier = Modifier.align(Alignment.Center).padding(top = 120.dp), transitionSpec = { fadeIn(tween(Mo.TAP, easing = Mo.Out)) togetherWith fadeOut(tween(Mo.TAP, easing = Mo.Out)) }) { t ->
             Txt(t, size = 15.sp, color = c.textDim)
         }
     }

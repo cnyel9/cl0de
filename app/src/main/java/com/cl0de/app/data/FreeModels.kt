@@ -7,9 +7,10 @@ import java.io.File
 /**
  * Free fallback routes for when Zen's built-in free models hit the server limit
  * (it's counted on Zen's side, doesn't always reset and doesn't depend on the client):
- *  - GitHub Copilot: the sign-in is there, but OpenCode server 1.19.4 hides Copilot models unless the API marks them
+ *  - GitHub Copilot: the sign-in is there, but OpenCode server 1.19.6 hides Copilot models unless the API marks them
  *    "model_picker_enabled", so the models that really answer on the free plan are added as our own provider;
- *  - Pollinations: an anonymous OpenAI-compatible gateway, no account needed (messages go to pollinations.ai).
+ *  - Pollinations used to be the no-account route, but since November 2026 it refuses any prompt over 16,000
+ *    characters without a key, and OpenCode's own prompt with its tools is longer: it is switched off (retirePollinations).
  * Everything is written to the global opencode.jsonc inside the environment.
  */
 object FreeModels {
@@ -26,6 +27,9 @@ object FreeModels {
     }.getOrNull()
 
     fun copilotAvailable(): Boolean = copilotToken() != null
+
+    /** For switching to it by ourselves: never when it was disconnected by hand. */
+    fun copilotWanted(): Boolean = copilotAvailable() && COPILOT_ID !in disabledList()
 
     fun isEnabled(providerId: String): Boolean = runCatching {
         JSONObject(configFile.readText()).optJSONObject("provider")?.has(providerId) == true
@@ -56,11 +60,11 @@ object FreeModels {
         apply(
             COPILOT_ID,
             JSONObject()
-                .put("name", "GitHub Copilot")
+                .put("name", "GitHub Copilot") // i18n-ignore
                 .put("npm", "@ai-sdk/openai-compatible")
                 .put(
                     "options",
-                    JSONObject().put("baseURL", "https://api.githubcopilot.com").put("apiKey", token).put(
+                    JSONObject().put("baseURL", base(COPILOT_ID)).put("apiKey", token).put(
                         "headers",
                         JSONObject().put("Copilot-Integration-Id", "vscode-chat").put("Editor-Version", "vscode/1.107.0").put("User-Agent", "opencode-mobile"),
                     ),
@@ -68,25 +72,47 @@ object FreeModels {
                 .put(
                     "models",
                     JSONObject()
-                        .put("gpt-4.1-2025-04-14", model("GPT-4.1", 128000, 16384, true, false, true))
-                        .put("gpt-4o-2024-11-20", model("GPT-4o", 128000, 16384, true, false, true))
-                        .put("gpt-4o-mini-2024-07-18", model("GPT-4o mini", 128000, 16384, true, false, true)),
+                        .put("gpt-4.1-2025-04-14", model("GPT-4.1", 128000, 16384, true, false, true)) // i18n-ignore
+                        .put("gpt-4o-2024-11-20", model("GPT-4o", 128000, 16384, true, false, true)) // i18n-ignore
+                        .put("gpt-4o-mini-2024-07-18", model("GPT-4o mini", 128000, 16384, true, false, true)), // i18n-ignore
                 ),
         )
         if (select) finish(COPILOT_ID, COPILOT_DEFAULT) else { runCatching { Graph.api.disposeAll() }; runCatching { Graph.catalog.refresh() }; Vault.save() }
         return true
     }
 
-    suspend fun enablePollinations() {
-        apply(
-            POLLINATIONS_ID,
-            JSONObject()
-                .put("name", "Pollinations (no account)")
-                .put("npm", "@ai-sdk/openai-compatible")
-                .put("options", JSONObject().put("baseURL", "https://text.pollinations.ai/openai").put("apiKey", "anonymous"))
-                .put("models", JSONObject().put(POLLINATIONS_DEFAULT, model("GPT-OSS 20B", 131072, 8192, true, true, false))),
-        )
-        finish(POLLINATIONS_ID, POLLINATIONS_DEFAULT)
+    /**
+     * Installs that fell back to Pollinations got "Prompt too long for the free Classic API" on every message,
+     * even "hi": switch it off and move the chat to another free model (or leave the choice to the model menu).
+     */
+    suspend fun retirePollinations() {
+        if (!isEnabled(POLLINATIONS_ID) || POLLINATIONS_ID in disabledList()) return
+        disable(POLLINATIONS_ID)
+        val p = Graph.prefs
+        if (p.providerId != POLLINATIONS_ID) return
+        val next = Limits.nextFree()
+        if (next != null) { p.providerId = next.first; p.modelId = next.second; p.variant = "" }
+        else { p.providerId = ""; p.modelId = "" }
+        Graph.chats.toasts.tryEmit("Pollinations no longer works without a key. " + (next?.let { "Switched to ${it.third}." } ?: "Pick another model.")) // i18n-ignore
+    }
+
+    /** On this phone the provider goes through ToolCallFix; a computer can't reach the phone's localhost. */
+    private fun base(providerId: String) =
+        if (Graph.devices.isRemote) ToolCallFix.upstream.getValue(providerId) else ToolCallFix.baseUrl(providerId)
+
+    /** Entries added before beta-5 point straight at the provider: move them to the proxy. */
+    suspend fun routeThroughFix() {
+        if (Graph.devices.isRemote) return
+        val prov = runCatching { JSONObject(configFile.readText()).optJSONObject("provider") }.getOrNull() ?: return
+        val off = disabledList()
+        for (id in ToolCallFix.upstream.keys) {
+            if (id in off) continue     // apply() would switch it back on
+            val block = prov.optJSONObject(id) ?: continue
+            val opts = block.optJSONObject("options") ?: continue
+            if (opts.optString("baseURL") == base(id)) continue
+            opts.put("baseURL", base(id))
+            runCatching { apply(id, block) }
+        }
     }
 
     suspend fun disable(providerId: String) {
@@ -99,7 +125,6 @@ object FreeModels {
         runCatching { Graph.api.disposeAll() }
         runCatching { Graph.catalog.refresh() }
         Graph.prefs.providerId = providerId; Graph.prefs.modelId = modelId; Graph.prefs.variant = ""
-        // activating a free cloud model releases the offline model's RAM right away
         OfflineModels.onModelPicked(providerId)
         Vault.save()
     }

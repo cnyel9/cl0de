@@ -1,0 +1,293 @@
+# Texts the check skips: never shown to people, or names that stay as they are in every language.
+# One per line: the exact text, re:<regex>, or file:<path under the sources>.
+file:com/cl0de/app/ui/components/ProviderIcons.kt
+file:com/cl0de/app/data/MegaGeo.kt
+file:com/cl0de/app/data/ToolCallFix.kt
+file:com/cl0de/app/runtime/ProotCommand.kt
+file:com/cl0de/app/runtime/TarExtractor.kt
+file:com/cl0de/app/runtime/Dns.kt
+file:com/cl0de/app/runtime/RuntimePaths.kt
+file:com/cl0de/app/data/Search.kt
+file:com/cl0de/app/data/BugReport.kt
+file:com/cl0de/app/ui/theme/Theme.kt
+# tool descriptions and results go to the agent; the titles and first sentences shown in Phone tools are in the
+# dictionaries by hand, so check them there when a tool is added
+file:com/cl0de/app/data/PhoneBridge.kt
+# names: brands, products, languages in their own language, files
+Ollama
+Copilot
+Google
+Groq
+Zen
+Hairline
+Kimi
+Deutsch
+Français
+Español
+Italiano
+Polski
+Português
+Türkçe
+MEMORY.md
+SKILL.md
+re:^\d+\.\d+\.\d+ beta-\d+$
+# HTTP headers and protocol words, route keys
+Authorization
+Accept
+re:^Bearer \$
+re:^(Chat|ConsoleLogin|Connect):$
+# commands and addresses shown as they are
+adb shell device_config put activity_manager max_phantom_processes 2147483647\n
+Ubuntu 24.04 (proot) · 127.0.0.1:${prefs.serverPort}
+# opencode's own error text, matched, never shown from here
+stream interrupted
+# commit message for the user's repo, kept in English like git itself
+Update 
+# memory files the agent reads
+Nothing saved yet.\n
+re:^# Memory index
+# logs of a failed backup, shown as they are
+tar failed: 
+file:com/cl0de/app/runtime/Medic.kt
+server listening on
+re:\d+\.\d+\.\d+ beta-\d+ fix-\d+
+
+# Cl0de delta (Deep, offline models, offline dictation, GitHub health): Indonesian is complete in
+# id.tsv; pt/ru/zh fall back to English for these until translated. Catalog names and log lines
+# stay as they are in every language.
+$name will be removed from this device. It can be downloaded again any time.
+${m.displayName} (Offline)
+, after it had answered a health check
+, before it ever answered a health check
+8 GB and up class
+A balanced 1.7B alternative; the backup pick in the small class.
+A compact speed-oriented LFM2 family model, the VL variant with a companion projector file.
+A leap in chat quality and languages over the 1B class, PocketPal's high-tier anchor.
+A reasoning, math and coding specialist in its class (the Phi family is trained on quality textbook data).
+AI models that run on this phone, no internet needed
+An 8B model squeezed into a roughly 1.2 GB file by 1-bit quantization; trades quality for size.
+An MoE trick: 8B in total but only about 1B active per token, so it feels like a small model with a big model's knowledge; the largest file at 4,845 MB, min RAM 6.3 GB.
+Bonsai 1.7B
+Bonsai 4B
+Bonsai 8B
+Bonsai-1.7B-Q1_0.gguf
+Bonsai-4B-Q1_0.gguf
+Bonsai-8B-Q1_0.gguf
+Built for on-device speed (observed at 21.2 tokens/sec on PocketPal's mid tier), follows instructions well for its size.
+Cl0de
+Cl0de, 
+Cl0de_
+Claude Haiku 4.5
+Claude Opus 4.7
+Connection problem, speech recognition stopped
+Deep
+Deep models are for everyday chat only, not an agent: they can't run tools.
+DeepSeek V3
+DeepSeek V4 Flash
+Delete this model?
+Device RAM
+Download failed, the partial file was cleaned up
+Download model
+Download of ${dest.name} failed after $maxAttempts attempts: ${lastError?.message}
+Downloading model
+Downloading the engine
+Downloading voice model… $pct%
+Engine ready
+Engine setup failed, check the connection and try again
+Extreme 1-bit quantization: a very small file for a 1.7B model, quality below the Q4 class, fits the tightest phones.
+Failed to start · $msg
+Flux Schnell
+Fully open (training data and recipe included), 64K context, thinking mode can be switched on and off.
+GPT-4.1
+GPT-4o Mini
+Gemini 2.5 Flash Lite
+Gemini 2.5 Pro
+Gemma 3 1B
+Gemma 3 4B
+Gemma 4 E2B
+Gemma 4 E4B
+Grok 4
+Grok 4.1 Fast
+HuggingFaceTB_SmolLM3-3B-Q4_0.gguf
+Installing the engine
+Kimi K2.6
+Kimi K3
+Knowledge and reasoning above the 1B class with a speed-oriented design; the heaviest and slowest in its class.
+LFM2 2.6B
+LFM2-2.6B-Q4_K_M.gguf
+LFM2-VL 1.6B
+LFM2-VL-1.6B-Q4_0.gguf
+LFM2.5 1.2B
+LFM2.5 350M
+LFM2.5 8B-A1B
+LFM2.5-1.2B-Instruct-Q4_K_M.gguf
+LFM2.5-350M-Q4_K_M.gguf
+LFM2.5-8B-A1B-Q4_0.gguf
+Light tool-free chat for Deep models
+Light tool-free chat for offline models
+LiquidAI/LFM2-2.6B-GGUF
+LiquidAI/LFM2-VL-1.6B-GGUF
+LiquidAI/LFM2.5-1.2B-Instruct-GGUF
+LiquidAI/LFM2.5-350M-GGUF
+LiquidAI/LFM2.5-8B-A1B-GGUF
+Measured on this phone · prompt $pp · writes $tg tokens/sec
+Measuring speed on this phone…
+Memori pengguna (ringkas):
+Microphone problem, speech recognition stopped
+Min RAM $gb GB
+Ministral 3 3B
+Mistral Large 3
+Mistral Small
+Mistral's edge model, efficient, strong at following instructions and long contexts for the 3B class.
+Model catalog
+Model download failed, check the connection and try again
+Needs a device with at least $gb GB of RAM
+No text-to-speech engine on this device, so replies can't be read aloud
+Node.js could not be installed
+Node.js install failed (exit $code)
+Node.js install finished but node is still not on the guest PATH
+Node.js is not in the environment yet, installing it (one time)…
+Node.js is ready: $found
+Nothing was heard
+Offline Models
+Offline dictation needs the Whisper voice model (about 104 MB), downloaded just once. Download it now?
+Phi-4 Mini
+Qwen3 0.6B
+Qwen3 1.7B
+Qwen3.5 4B
+Qwen3.5-4B-Q4_0.gguf
+Qwen_Qwen3-0.6B-Q4_K_M.gguf
+Qwen_Qwen3-1.7B-Q4_K_M.gguf
+Range
+Range not satisfiable at $existing of $expectedSize
+Ready
+Set up the engine
+Short download of ${part.name}: $done of $expectedSize bytes
+Small but from the Qwen3 family, multilingual including Indonesian; for light tasks and quick drafts.
+SmolLM3 3B
+Sonar
+Sonar Pro
+Spark-X2.5 1.7B
+Spark-X2.5 4B
+Spark-X2.5-1.7B-Q4_K_M.gguf
+Spark-X2.5-4B-Q4_K_M.gguf
+Speech recognition stopped
+Speed Test
+Speed test failed, try again
+Starting $name…
+Stop local server
+Stopped · pick a downloaded model to start it
+The 4B efficient Gemma 4, the strongest in the high-class catalog, the largest download.
+The 4B member of the Bonsai family, 1-bit quantization, a file of only about 0.6 GB.
+The 4B version of the Spark alternative, balanced; the backup pick in the big class.
+The Deep bridge failed to start, please try again in a moment.
+The Deep bridge is still starting, wait a moment and send again.
+The efficient 2B member of the Gemma 4 generation, high quality per parameter, a large download because of its companion file.
+The engine that runs offline models isn't on this device yet. Downloaded just once, about 19 MB.
+The lightest and fastest on weak phones, an emergency fallback; basic ability, short simple answers only.
+The local server failed to start, please try again in a moment.
+The local server is still starting, wait a moment and send again.
+The model changed while sending. Send again.
+The newest Qwen generation on the list, strong all-round and at coding, multilingual.
+The offline model engine isn't set up yet. Open Settings, Offline Models, to set it up.
+The safe anchor, strong in 140+ languages, the best general chat quality in the 1B class.
+The speech recognition server ran into a problem, please try again later
+The speech recognition service ran into a problem, please try again later
+The strongest chat, coding and math quality in the small class, multilingual; the trade-off is more slowness on weak phones.
+This Deep model is no longer in the catalog. Pick another Deep model in the model picker.
+This offline model isn't downloaded yet. Open Settings, Offline Models, to download it.
+Transcribing…
+Unexpected Content-Range: $range
+Voice model ready, offline dictation is on
+XHToken/Spark-X2.5-1.7B-GGUF
+XHToken/Spark-X2.5-4B-GGUF
+You are a helpful assistant for everyday chat, running through the DeepChat service, with no tools at all. Answer briefly, clearly and directly, in the user's language. Never claim you can open files, run commands or use tools; when asked for something that needs tools, politely explain that Deep models are for chat only.
+You are a helpful assistant running entirely on the user's phone, with no internet and no tools. Answer briefly, clearly and directly, in the user's language. Never claim you can open files, run commands or access the internet.
+automatic discovery
+bartowski/HuggingFaceTB_SmolLM3-3B-GGUF
+bartowski/Qwen_Qwen3-0.6B-GGUF
+bartowski/Qwen_Qwen3-1.7B-GGUF
+bartowski/microsoft_Phi-4-mini-instruct-GGUF
+bartowski/mistralai_Ministral-3-3B-Instruct-2512-GGUF
+bridge exited (code $code) after ${(System.currentTimeMillis() - spawnedAt) / 1000}s
+bridge files could not be prepared
+bridge is up on port $DEEP_PORT (took ${(System.currentTimeMillis() - spawnedAt) / 1000}s)
+bridge process started, waiting for it to answer…
+bundled $asset does not match its pinned sha256
+command -v node
+could not start proot: ${e.message}
+engine setup failed
+gemma-3-1b-it-Q4_K_M.gguf
+gemma-3-4b-it-Q4_0.gguf
+gemma-4-E2B-it-Q4_0.gguf
+gemma-4-E4B-it-Q4_0.gguf
+ggml-org/gemma-3-1b-it-GGUF
+giving up
+llama-server missing after extraction
+llama.cpp engine
+microsoft_Phi-4-mini-instruct-Q4_0.gguf
+mistralai_Ministral-3-3B-Instruct-2512-Q4_0.gguf
+mmproj-F16.gguf
+mmproj-LFM2-VL-1.6B-Q8_0.gguf
+model incomplete after download
+no backends are loaded
+port $DEEP_PORT is free again
+port $DEEP_PORT is still held by a previous process, waiting for it to free up
+port $DEEP_PORT stayed busy, retrying shortly
+port $LLAMA_PORT is free again
+port $LLAMA_PORT is still held by the previous server, waiting for it to free up
+port $LLAMA_PORT stayed busy, retrying shortly
+prism-ml/Bonsai-1.7B-gguf
+prism-ml/Bonsai-4B-gguf
+prism-ml/Bonsai-8B-gguf
+restarting in ${restartIn / 1000}s
+restarting in ${restartIn / 1000}s (failure $failures)
+runtime not ready
+server exited (code $code) after ${aliveSec}s
+server is up: $modelId on port $LLAMA_PORT (took ${(System.currentTimeMillis() - spawnedAt) / 1000}s, backend: ${backendName(label)})
+server process started for $modelId (backend: ${backendName(label)}), waiting for it to answer…
+staged $guest failed verification
+staging failed: ${e.message}
+trying next backend: ${backendName(candidates[index + 1].first)}
+under 8 GB class
+unsloth/Qwen3.5-4B-GGUF
+unsloth/gemma-3-4b-it-GGUF
+unsloth/gemma-4-E2B-it-GGUF
+unsloth/gemma-4-E4B-it-GGUF
+watchdog: bridge stopped answering, restarting it
+watchdog: health check failed ($bad/3)
+watchdog: server stopped answering, restarting it
+ (Chat)
+ (Gambar)
+ — restarting in ${restartIn / 1000}s
+could not resolve host
+temporary failure in name resolution
+name or service not known
+no such host
+dial tcp
+network is unreachable
+connection refused
+connection reset
+i/o timeout
+tls handshake
+bad credentials
+invalid token
+token is invalid
+gh auth status
+command not found
+not logged in
+not logged into
+git config --global --get credential.https://github.com.helper
+gh auth setup-git --hostname github.com
+Connection status
+Not checked yet
+Checking…
+Environment not ready yet
+Connected as @${h.login}
+Session ended, sign in again
+GitHub rejected the token, sign in again
+Git is not ready to push
+Unreachable, check the internet connection
+Connection problem
+Repair connection
+Sign in again

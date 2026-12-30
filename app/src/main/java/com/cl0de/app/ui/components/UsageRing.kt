@@ -1,5 +1,7 @@
 package com.cl0de.app.ui.components
 
+import com.cl0de.app.ui.theme.Mo
+
 import com.cl0de.app.ui.theme.kimiLike
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -60,7 +62,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.cl0de.app.Graph
-import com.cl0de.app.data.SChat
 import com.cl0de.app.data.Chat
 import com.cl0de.app.data.ContextInfo
 import com.cl0de.app.data.ContextUsage
@@ -77,7 +78,8 @@ import com.cl0de.app.ui.theme.lookBackdrop
  */
 
 @Composable
-fun UsageRing(chat: Chat?, nav: Nav) {
+/** [bare]: inside a shared pill (the chat's top right in Cl0de), so no circle of its own. */
+fun UsageRing(chat: Chat?, nav: Nav, bare: Boolean = false) {
     val c = Oc.c
     val look = Oc.look.id
     val snap by Graph.usage.snapshot.collectAsState()
@@ -90,11 +92,11 @@ fun UsageRing(chat: Chat?, nav: Nav) {
             Txt("[${(f * 100).toInt()}%]", size = 14.sp, family = Oc.mono, color = col)
         }
         "kimi", "cloud" -> Box(
-            Modifier.size(40.dp).clip(CircleShape).background(c.surfaceHigh.copy(alpha = 0.7f)).border(1.dp, c.border, CircleShape).tap(onClick = onClick),
+            Modifier.size(48.dp).clip(CircleShape).then(if (bare) Modifier else Modifier.background(c.surfaceHigh.copy(alpha = 0.7f)).border(1.dp, c.border, CircleShape)).tap(onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { Ring(f, col, Modifier.size(19.dp), 2.5.dp) }
-        else -> Box(Modifier.size(40.dp).clip(CircleShape).tap(onClick = onClick), contentAlignment = Alignment.Center) {
-            Ring(f, col, Modifier.size(if (look == "hairline") 18.dp else 19.dp), if (look == "hairline") 1.5.dp else 2.5.dp, square = look == "hairline")
+        ) { Ring(f, col, Modifier.size(22.dp), 3.dp) }
+        else -> Box(Modifier.size(44.dp).clip(CircleShape).tap(onClick = onClick), contentAlignment = Alignment.Center) {
+            Ring(f, col, Modifier.size(if (look == "hairline") 20.dp else 22.dp), if (look == "hairline") 1.5.dp else 2.5.dp, square = look == "hairline")
         }
     }
     if (open) UsagePanel(chat, nav) { open = false }
@@ -111,15 +113,19 @@ private fun ringColor(): Color = when (Oc.look.id) {
 @Composable
 private fun levelColor(f: Float, normal: Color) = when {
     f >= 0.9f -> Oc.c.danger
-    f >= 0.75f -> Oc.c.warn
+    f >= 0.7f -> Oc.c.warn
     else -> normal
 }
 
 /** Progress ring. In Hairline, a square frame traced clockwise. */
 @Composable
-private fun Ring(f: Float, color: Color, modifier: Modifier, stroke: Dp, square: Boolean = false) {
+private fun Ring(target: Float, color: Color, modifier: Modifier, stroke: Dp, square: Boolean = false) {
     val track = Oc.c.text.copy(alpha = 0.12f)
+    val fa = androidx.compose.animation.core.animateFloatAsState(target, androidx.compose.animation.core.tween(400), label = "ring")
+    // Cl0de: a dot where the ring starts, so an empty ring still reads as a meter and not a blank circle
+    val startDot = Oc.look.id == "cloud"
     Canvas(modifier) {
+        val f = fa.value
         val w = stroke.toPx()
         if (square) {
             drawRect(track, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w))
@@ -134,6 +140,7 @@ private fun Ring(f: Float, color: Color, modifier: Modifier, stroke: Dp, square:
             }
         } else {
             drawCircle(track, size.minDimension / 2 - w / 2, style = Stroke(w))
+            if (startDot && f <= 0.03f) drawCircle(color, w / 2, Offset(size.width / 2, w / 2))
             if (f > 0.004f) drawArc(color, -90f, 360f * f.coerceAtMost(1f), false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
         }
     }
@@ -141,21 +148,32 @@ private fun Ring(f: Float, color: Color, modifier: Modifier, stroke: Dp, square:
 
 // ---------- menu ----------
 
-private fun k(n: Long) = when {
-    n >= 1_000_000 -> "%.1fM".format(java.util.Locale.US, n / 1_000_000.0)
-    n >= 10_000 -> "%.0fk".format(java.util.Locale.US, n / 1000.0)
-    n >= 1000 -> "%.1fk".format(java.util.Locale.US, n / 1000.0)
-    else -> "$n"
+private fun k(n: Long) = Fmt.tokens(n)
+
+private fun money(x: Double) = Fmt.money(x)
+
+private fun resets(w: UsageWindow): String {
+    val at = w.resetAt ?: return "No usage yet"
+    if (at <= System.currentTimeMillis()) return "Resetting now"
+    val soon = at - System.currentTimeMillis() < 24 * 3600_000L
+    return "Resets " + java.text.SimpleDateFormat(if (soon) "'at' h:mm a" else "EEE h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(at)) // i18n-ignore
 }
-
-private fun money(x: Double) = if (x >= 100) "$%.0f".format(java.util.Locale.US, x) else "$%.2f".format(java.util.Locale.US, x)
-
-private fun resets(w: UsageWindow): String = SChat.resetLabel(w.resetAt)
 
 /** Colors of the context slices: flat, no glow. */
 @Composable
 private fun partColor(key: String): Color {
     val c = Oc.c
+    // Cl0de: every slice its own hue and brightness, so neighbors differ even without color vision
+    if (Oc.look.id == "cloud") return when (key) {
+        "prompt" -> c.textDim
+        "tools" -> if (c.isDark) Color(0xFF4F7CC2) else Color(0xFF5B8BD6)
+        "mcp" -> if (c.isDark) Color(0xFF3FA796) else Color(0xFF2E9484)
+        "skills" -> if (c.isDark) Color(0xFFE3B34C) else Color(0xFFC48A1C)
+        "memory" -> if (c.isDark) Color(0xFFD9774E) else Color(0xFFC4552C)
+        "messages" -> if (c.isDark) Color(0xFFC9D4E3) else Color(0xFF2E3E55)
+        "buffer" -> c.textDim.copy(alpha = 0.35f)
+        else -> c.textDim.copy(alpha = 0.5f)
+    }
     return when (key) {
         "prompt" -> c.textDim
         "tools" -> Color(0xFF6E8FB5)
@@ -195,7 +213,7 @@ private fun UsagePanel(chat: Chat?, nav: Nav, onDismiss: () -> Unit) {
     val snap by Graph.usage.snapshot.collectAsState()
     var ctx by remember { mutableStateOf<ContextInfo?>(null) }
     val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(Mo.MEDIUM, easing = Mo.Out)) }
     LaunchedEffect(chat?.id, chat?.messages?.size) {
         if (chat == null) return@LaunchedEffect
         val lastA = chat.messages.lastOrNull { !it.info.isUser && it.info.providerName != null }?.info
@@ -205,20 +223,24 @@ private fun UsagePanel(chat: Chat?, nav: Nav, onDismiss: () -> Unit) {
         val tools = ContextUsage.tools(pid, mid, chat.directory)
         ctx = ContextUsage.compute(chat.messages.toList(), tools, window, chat.directory)
     }
-    val plan = if (prefs.limitProviders.contains("opencode-go")) "OpenCode Go" else SChat.yourLimits
-    val windows = listOf(SChat.fiveHourLimit to snap.fiveHour, SChat.weeklyAllModels to snap.week, SChat.monthlyLabel to snap.month)
+    val name = snap.planName.ifEmpty { "Your limits" }
+    val plan = when {
+        snap.source.isNotEmpty() -> com.cl0de.app.data.I18n.t("$name, from ${snap.source}")
+        snap.fiveHour.limit > 0 || snap.week.limit > 0 || snap.month.limit > 0 -> com.cl0de.app.data.I18n.t("$name, estimated")
+        else -> com.cl0de.app.data.I18n.t("$name, no limits to show")
+    }
+    // windows the plan doesn't have (or a plan without numbers of its own) are left out instead of an empty bar
+    val windows = listOf("5-hour limit" to snap.fiveHour, "Weekly, all models" to snap.week, "Monthly" to snap.month).filter { it.second.limit > 0 }
 
     val shape: Shape = when (look) {
         "terminal" -> RectangleShape
-        "hairline" -> RoundedCornerShape(2.dp)
-        "notebook" -> RoundedCornerShape(6.dp)
         "desktop" -> RoundedCornerShape(12.dp)
-        "messenger" -> RoundedCornerShape(14.dp)
         "chatgpt" -> RoundedCornerShape(24.dp)
-        "kimi", "cloud" -> RoundedCornerShape(32.dp)
+        "kimi", "cloud" -> RoundedCornerShape(if (Oc.almost) 20.dp else 32.dp)
         else -> RoundedCornerShape(20.dp)
     }
-    val bg = when (look) { "terminal", "hairline", "notebook" -> c.bg; "chatgpt", "kimi", "cloud" -> c.surfaceHigh; "cards" -> Color.Transparent; else -> c.surface }
+    // new Cl0de design: a paper sheet with a 1px line, like the settings groups
+    val bg = when { Oc.almost -> c.surface; look == "terminal" -> c.bg; look == "chatgpt" || look == "kimi" || look == "cloud" -> c.surfaceHigh; else -> c.surface }
     val border = look !in setOf("chatgpt", "messenger", "cards")
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -238,13 +260,13 @@ private fun UsagePanel(chat: Chat?, nav: Nav, onDismiss: () -> Unit) {
                     // header
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         when (look) {
-                            "terminal" -> Txt("$ usage --limits", Modifier.weight(1f), size = 13.sp, family = Oc.mono, color = c.textDim)
-                            "kimi", "cloud" -> Txt(SChat.usageTitle, Modifier.weight(1f), size = 20.sp, weight = FontWeight.SemiBold)
-                            "notebook" -> androidx.compose.material3.Text(SChat.usageSoFar, Modifier.weight(1f), fontSize = 20.sp, fontFamily = Oc.reply, fontStyle = FontStyle.Italic, color = c.text)
-                            "claude" -> Heading(SChat.usageTitle, Modifier.weight(1f), size = 20.sp)
-                            else -> Label(SChat.planUsageLimits(plan), Modifier.weight(1f), size = 14.sp, color = c.textDim)
+                            "terminal" -> Txt("$ usage --limits", Modifier.weight(1f), size = 13.sp, family = Oc.mono, color = c.textDim) // i18n-ignore
+                            "kimi", "cloud" -> Txt("Usage", Modifier.weight(1f), size = 20.sp, weight = FontWeight.SemiBold)
+                            "notebook" -> androidx.compose.material3.Text(com.cl0de.app.data.I18n.t("Usage so far"), Modifier.weight(1f), fontSize = 20.sp, fontFamily = Oc.reply, fontStyle = FontStyle.Italic, color = c.text)
+                            "claude" -> Heading("Usage", Modifier.weight(1f), size = 20.sp)
+                            else -> Label("Plan usage limits, $plan", Modifier.weight(1f), size = 14.sp, color = c.textDim)
                         }
-                        Label(if (look == "terminal") SChat.allArrow else SChat.seeAll, Modifier.clip(CircleShape).tap { onDismiss(); nav.push(Route.Usage) }.padding(6.dp), size = 14.sp)
+                        Label(if (look == "terminal") "all →" else "See all →", Modifier.clip(CircleShape).tap { onDismiss(); nav.push(Route.Usage) }.padding(6.dp), size = 14.sp)
                     }
                     if (look.kimiLike || look == "claude" || look == "notebook") Label(plan, size = 13.sp, color = c.textDim)
                     Spacer(Modifier.height(14.dp))
@@ -298,7 +320,7 @@ private fun LimitRow(label: String, w: UsageWindow) {
     if (look == "terminal") {
         val n = 18; val filled = (f * n).toInt()
         Txt("%-8s".format(label.substringBefore(" ").replace("-hour", "h").lowercase()) + "█".repeat(filled) + "░".repeat(n - filled) + "  %3d%%".format((f * 100).toInt()), size = 13.sp, family = Oc.mono, color = col, maxLines = 1)
-        Txt("        " + SChat.usedOf(money(w.used), money(w.limit)) + " · " + resets(w).lowercase(), size = 12.sp, family = Oc.mono, color = c.textDim, maxLines = 1)
+        Txt("        " + listOfNotNull(Fmt.spent(w), resets(w).lowercase()).joinToString(", "), size = 12.sp, family = Oc.mono, color = c.textDim, maxLines = 1)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +336,7 @@ private fun LimitRow(label: String, w: UsageWindow) {
         if (f > 0.004f) Box(Modifier.fillMaxWidth(f.coerceAtMost(1f)).height(h).clip(shape).background(col))
     }
     Spacer(Modifier.height(5.dp))
-    Label(SChat.usedOf(money(w.used), money(w.limit)), size = 12.sp, color = c.textDim)
+    Fmt.spent(w)?.let { Label(it, size = 12.sp, color = c.textDim) }
 }
 
 /** Kimi: three rings side by side: 5 h, week, month. */
@@ -329,7 +351,7 @@ private fun KimiLimit(label: String, w: UsageWindow, modifier: Modifier) {
         }
         Spacer(Modifier.height(8.dp))
         Txt(label, size = 14.sp, weight = FontWeight.Medium, maxLines = 1)
-        Txt("${money(w.used)} / ${money(w.limit)}", size = 12.sp, color = c.textDim, maxLines = 1)
+        Txt(Fmt.spent(w, " / ") ?: resets(w).removePrefix("Resets "), size = 12.sp, color = c.textDim, maxLines = 1) // i18n-ignore
     }
 }
 
@@ -340,18 +362,18 @@ private fun ContextBlock(chat: Chat?, ctx: ContextInfo?) {
     val look = Oc.look.id
     Row(verticalAlignment = Alignment.CenterVertically) {
         when (look) {
-            "terminal" -> Txt("$ context", Modifier.weight(1f), size = 13.sp, family = Oc.mono, color = c.textDim)
-            "claude" -> Heading(SChat.contextTitle, Modifier.weight(1f), size = 18.sp)
-            "kimi", "cloud" -> Txt(SChat.contextTitle, Modifier.weight(1f), size = 18.sp, weight = FontWeight.SemiBold)
-            else -> Label(SChat.contextWindow, Modifier.weight(1f), size = 14.sp, color = c.textDim)
+            "terminal" -> Txt("$ context", Modifier.weight(1f), size = 13.sp, family = Oc.mono, color = c.textDim) // i18n-ignore
+            "claude" -> Heading("Context", Modifier.weight(1f), size = 18.sp)
+            "kimi", "cloud" -> Txt("Context", Modifier.weight(1f), size = 18.sp, weight = FontWeight.SemiBold)
+            else -> Label("Context window", Modifier.weight(1f), size = 14.sp, color = c.textDim)
         }
-        if (ctx != null && ctx.window > 0) Label("${k(ctx.used)} / ${k(ctx.window)} · ${(ctx.fraction * 100).toInt()}%", size = 13.sp, color = c.textDim)
+        if (ctx != null && ctx.window > 0) Label("${k(ctx.used)} / ${k(ctx.window)}, ${(ctx.fraction * 100).toInt()}%", size = 13.sp, color = c.textDim)
     }
     Spacer(Modifier.height(12.dp))
     when {
-        chat == null -> { Label(SChat.openChatToSee, size = 14.sp, color = c.textDim); return }
-        ctx == null -> { Label(SChat.counting, size = 14.sp, color = c.textDim); return }
-        ctx.window <= 0 -> { Label(SChat.noWindowSize, size = 14.sp, color = c.textDim); return }
+        chat == null -> { Label("Open a chat to see what fills its context.", size = 14.sp, color = c.textDim); return }
+        ctx == null -> { Label("Counting…", size = 14.sp, color = c.textDim); return }
+        ctx.window <= 0 -> { Label("This model doesn't report its window size.", size = 14.sp, color = c.textDim); return }
     }
     ctx!!
     // slices in order: used, free, auto-compaction headroom (at the end, like in Claude Code)
@@ -366,7 +388,7 @@ private fun ContextBlock(chat: Chat?, ctx: ContextInfo?) {
     val colors = (ctx.parts.map { it.key } + listOf("free", "buffer")).associateWith { partColor(it) }
     ContextGrid(cells, colors)
     Spacer(Modifier.height(14.dp))
-    val rows = ctx.parts.map { Triple(it.key, it.label, it.tokens) } + listOf(Triple("free", SChat.freeSpace, ctx.free), Triple("buffer", SChat.autocompactBuffer, ctx.buffer))
+    val rows = ctx.parts.map { Triple(it.key, it.label, it.tokens) } + listOf(Triple("free", "Free space", ctx.free), Triple("buffer", "Autocompact buffer", ctx.buffer))
     rows.forEach { (key, label, t) ->
         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Marker(colors.getValue(key), key == "free")
@@ -374,10 +396,10 @@ private fun ContextBlock(chat: Chat?, ctx: ContextInfo?) {
             Label(label, Modifier.weight(1f), size = 14.sp)
             Label(k(t), size = 14.sp, color = c.textDim)
             Spacer(Modifier.width(10.dp))
-            Label("%.1f%%".format(java.util.Locale.US, t * 100.0 / ctx.window), Modifier.width(52.dp), size = 13.sp, color = c.textDim, align = TextAlign.End)
+            Label(Fmt.percent(t * 100.0 / ctx.window, 1), Modifier.width(52.dp), size = 13.sp, color = c.textDim, align = TextAlign.End)
         }
     }
-    if (!ctx.measured) { Spacer(Modifier.height(6.dp)); Label(SChat.estimatedNote, size = 12.sp, color = c.textDim) }
+    if (!ctx.measured) { Spacer(Modifier.height(6.dp)); Label("Estimated until the first reply comes in.", size = 12.sp, color = c.textDim) }
 }
 
 /** Slice icon in the legend: shaped like this look's grid cell. */
@@ -434,17 +456,17 @@ private fun ChatStats(ctx: ContextInfo?) {
     val c = Oc.c
     val look = Oc.look.id
     val stats = listOf(
-        SChat.statMessages to (ctx?.let { "${it.messages}" } ?: "–"),
-        SChat.statSpent to (ctx?.let { money(it.cost) } ?: "–"),
-        SChat.statTokensIn to (ctx?.let { k(it.tokensIn) } ?: "–"),
-        SChat.statTokensOut to (ctx?.let { k(it.tokensOut) } ?: "–"),
+        "Messages" to (ctx?.let { "${it.messages}" } ?: "–"),
+        "Spent" to (ctx?.let { money(it.cost) } ?: "–"),
+        "Tokens in" to (ctx?.let { k(it.tokensIn) } ?: "–"),
+        "Tokens out" to (ctx?.let { k(it.tokensOut) } ?: "–"),
     )
     when (look) {
         "terminal", "hairline" -> stats.forEach { (l, v) ->
             Row(Modifier.padding(vertical = 3.dp)) { Label(l, Modifier.weight(1f), size = 14.sp, color = c.textDim); Label(v, size = 14.sp) }
         }
         else -> {
-            Label(SChat.thisChat, size = 14.sp, color = c.textDim)
+            Label("This chat", size = 14.sp, color = c.textDim)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 stats.forEach { (l, v) ->
@@ -458,7 +480,7 @@ private fun ChatStats(ctx: ContextInfo?) {
                     }
                 }
             }
-            if (ctx != null && ctx.yours > 0) { Spacer(Modifier.height(8.dp)); Label(SChat.yoursLine(ctx.yours, ctx.messages), size = 12.sp, color = c.textDim) }
+            if (ctx != null && ctx.yours > 0) { Spacer(Modifier.height(8.dp)); Label("${ctx.yours} from you, ${ctx.messages - ctx.yours} from OpenCode", size = 12.sp, color = c.textDim) }
         }
     }
 }

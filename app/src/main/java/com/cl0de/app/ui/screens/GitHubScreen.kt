@@ -43,8 +43,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SAcct
 import com.cl0de.app.data.GitHub
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.components.IconBtn
@@ -84,7 +82,7 @@ fun GitHubScreen(nav: Nav) {
         TopBar("GitHub", left = { IconBtn(Ic.Back, { if (st is GitHub.State.Code) GitHub.cancel(); nav.pop() }) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
             if (Graph.devices.isRemote) {
-                Txt(SAcct.githubSignInRemoteNote, Modifier.padding(20.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp)
+                Txt("GitHub sign-in is for the server on this phone. On a computer, sign in there with gh auth login.", Modifier.padding(20.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp)
                 return@Column
             }
             AnimatedContent(
@@ -103,21 +101,21 @@ fun GitHubScreen(nav: Nav) {
                             }
                         }
                         SettingsGroup {
-                            SettingsRow(SAcct.commitsAs, subtitle = identity?.let { "${it.first} <${it.second}>" } ?: "…", icon = Ic.Git)
-                            SettingsRow(SAcct.noAiCoAuthors, subtitle = SAcct.commitsYoursAlone, icon = Ic.User)
-                            SettingsRow(SAcct.whatOpenCodeCanDo, subtitle = SAcct.githubCapabilities, icon = Ic.GitHub)
+                            SettingsRow("Commits as", subtitle = identity?.let { "${it.first} <${it.second}>" } ?: "…", icon = Ic.Git)
+                            SettingsRow("No AI co-authors", subtitle = "Commits and pull requests are yours alone", icon = Ic.User)
+                            SettingsRow("What OpenCode can do", subtitle = "Clone, commit, push, open pull requests, issues and releases with gh", icon = Ic.GitHub)
                             SettingsRow(
-                                SAcct.githubConnection,
+                                com.cl0de.app.data.I18n.t("Connection status"),
                                 subtitle = when (val h = ghHealth) {
-                                    GitHub.Health.Unknown -> SAcct.githubHealthUnknown
-                                    GitHub.Health.Checking -> SAcct.githubHealthChecking
-                                    GitHub.Health.EnvNotReady -> SAcct.githubHealthEnvNotReady
-                                    is GitHub.Health.Ok -> SAcct.githubHealthOk(h.login)
-                                    GitHub.Health.NotLoggedIn -> SAcct.githubHealthNotLoggedIn
-                                    GitHub.Health.TokenRejected -> SAcct.githubHealthTokenRejected
-                                    GitHub.Health.HelperMissing -> SAcct.githubHealthHelperMissing
-                                    is GitHub.Health.Unreachable -> SAcct.githubHealthUnreachable
-                                    is GitHub.Health.Broken -> h.detail.ifBlank { SAcct.githubHealthBroken }
+                                    GitHub.Health.Unknown -> com.cl0de.app.data.I18n.t("Not checked yet")
+                                    GitHub.Health.Checking -> com.cl0de.app.data.I18n.t("Checking…")
+                                    GitHub.Health.EnvNotReady -> com.cl0de.app.data.I18n.t("Environment not ready yet")
+                                    is GitHub.Health.Ok -> com.cl0de.app.data.I18n.t("Connected as @${h.login}")
+                                    GitHub.Health.NotLoggedIn -> com.cl0de.app.data.I18n.t("Session ended, sign in again")
+                                    GitHub.Health.TokenRejected -> com.cl0de.app.data.I18n.t("GitHub rejected the token, sign in again")
+                                    GitHub.Health.HelperMissing -> com.cl0de.app.data.I18n.t("Git is not ready to push")
+                                    is GitHub.Health.Unreachable -> com.cl0de.app.data.I18n.t("Unreachable, check the internet connection")
+                                    is GitHub.Health.Broken -> h.detail.ifBlank { com.cl0de.app.data.I18n.t("Connection problem") }
                                 },
                                 icon = Ic.GitHub,
                                 onClick = { if (ghHealth !is GitHub.Health.Checking) scope.launch { GitHub.checkHealth() } },
@@ -125,15 +123,15 @@ fun GitHubScreen(nav: Nav) {
                         }
                         Spacer(Modifier.height(18.dp))
                         Txt(
-                            SAcct.justAskInChat,
+                            "Just ask in a chat: \"clone my repo …\", \"fix the bug and push\", \"open a PR\".",
                             Modifier.padding(horizontal = 20.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp,
                         )
                         Spacer(Modifier.height(18.dp))
                         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SmallButton(SAcct.signOut, { scope.launch { GitHub.signOut() } }, danger = true)
+                            SmallButton("Sign out", { scope.launch { GitHub.signOut() } }, danger = true)
                             when (ghHealth) {
-                                GitHub.Health.HelperMissing -> SmallButton(SAcct.repairConnection, { scope.launch { GitHub.repair() } })
-                                GitHub.Health.NotLoggedIn, GitHub.Health.TokenRejected -> SmallButton(SAcct.signInAgain, { scope.launch { GitHub.signIn() } })
+                                GitHub.Health.HelperMissing -> SmallButton(com.cl0de.app.data.I18n.t("Repair connection"), { scope.launch { GitHub.repair() } })
+                                GitHub.Health.NotLoggedIn, GitHub.Health.TokenRejected -> SmallButton(com.cl0de.app.data.I18n.t("Sign in again"), { scope.launch { GitHub.signIn() } })
                                 else -> {}
                             }
                         }
@@ -144,10 +142,10 @@ fun GitHubScreen(nav: Nav) {
                             Ico(Ic.GitHub, size = 42.dp)
                         }
                         Spacer(Modifier.height(20.dp))
-                        Txt(SAcct.connectGitHub, size = 24.sp, weight = FontWeight.Medium, family = mono)
+                        Txt("Connect GitHub", size = 24.sp, weight = FontWeight.Medium, family = mono)
                         Spacer(Modifier.height(8.dp))
                         Txt(
-                            SAcct.githubConnectDesc,
+                            "Sign in once. Then OpenCode can clone your repositories, edit them, commit, push and open pull requests as you, with no co-authors.",
                             size = 15.sp, color = c.textDim, lineHeight = 21.sp, align = TextAlign.Center,
                         )
                         (st as? GitHub.State.Failed)?.let {
@@ -155,9 +153,9 @@ fun GitHubScreen(nav: Nav) {
                             Txt(it.message, size = 14.sp, color = c.danger, lineHeight = 19.sp, align = TextAlign.Center)
                         }
                         Spacer(Modifier.height(26.dp))
-                        Pill(SAcct.signInWithGitHub, { scope.launch { GitHub.signIn() } }, Modifier.fillMaxWidth(), icon = Ic.GitHub)
+                        Pill("Sign in with GitHub", { scope.launch { GitHub.signIn() } }, Modifier.fillMaxWidth(), icon = Ic.GitHub)
                         Spacer(Modifier.height(10.dp))
-                        Txt(SAcct.installsGitGh, size = 13.sp, color = c.textDim)
+                        Txt("Installs git and the GitHub CLI in Ubuntu, about 30 MB.", size = 13.sp, color = c.textDim)
                     }
                 }
             }
@@ -174,24 +172,24 @@ private fun CodeStep(ctx: Context, st: GitHub.State.Code, mono: androidx.compose
     val shape = when (Oc.look.id) { "terminal" -> RectangleShape; "hairline" -> RoundedCornerShape(2.dp); else -> Oc.round(24.dp) }
     Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(24.dp))
-        Txt(SAcct.enterCodeOnGitHub, size = 20.sp, weight = FontWeight.Medium)
+        Txt("Enter this code on GitHub", size = 20.sp, weight = FontWeight.Medium)
         Spacer(Modifier.height(18.dp))
         Box(
             Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape).padding(vertical = 26.dp),
             contentAlignment = Alignment.Center,
         ) { Txt(st.userCode, size = 40.sp, weight = FontWeight.Medium, family = Oc.mono) }
         Spacer(Modifier.height(18.dp))
-        Pill(SAcct.copyAndOpenGitHub, {
+        Pill("Copy and open GitHub", {
             copy(ctx, st.userCode)
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(st.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }, Modifier.fillMaxWidth(), icon = Ic.External)
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Spinner(16.dp, stroke = 2.dp); Spacer(Modifier.width(10.dp))
-            Txt(SAcct.waitingForApprove, size = 14.sp, color = c.textDim, family = mono)
+            Txt("Waiting for you to approve…", size = 14.sp, color = c.textDim, family = mono)
         }
         Spacer(Modifier.height(16.dp))
-        SmallButton(S.cancel, { GitHub.cancel() })
+        SmallButton("Cancel", { GitHub.cancel() })
     }
 }
 

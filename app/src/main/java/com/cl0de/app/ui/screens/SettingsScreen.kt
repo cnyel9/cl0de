@@ -1,5 +1,6 @@
 package com.cl0de.app.ui.screens
 
+import com.cl0de.app.ui.openIn
 import com.cl0de.app.ui.theme.screenBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
@@ -7,9 +8,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,17 +33,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.imePadding
+import com.cl0de.app.ui.components.tap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SOffline
-import com.cl0de.app.data.SSet
 import com.cl0de.app.runtime.RuntimeState
+import com.cl0de.app.ui.EnterKeyMode
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.Route
+import com.cl0de.app.ui.enterKeyModeFromPref
+import com.cl0de.app.ui.prefValue
 import com.cl0de.app.ui.components.ChoiceRow
 import com.cl0de.app.ui.components.Chip
 import com.cl0de.app.ui.components.Ico
@@ -57,6 +63,7 @@ import com.cl0de.app.ui.components.Txt
 import com.cl0de.app.ui.theme.AppIcons
 import com.cl0de.app.ui.theme.Ic
 import com.cl0de.app.ui.theme.Oc
+import com.cl0de.app.ui.components.riseIn
 
 @Composable
 fun ChoiceDialog(title: String, options: List<Triple<String, String, ImageVector?>>, selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
@@ -81,98 +88,127 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
     var modelSheet by remember { mutableStateOf(false) }
     var iconSheet by remember { mutableStateOf(false) }
     val hasGo = providers.any { it.id == "opencode-go" }
+    // providers connected on top of the free OpenCode models: Go, Claude, ChatGPT, a key, a custom one
+    val own = providers.filter { it.id != "opencode" }
+    val plan = if (hasGo) "Go" else own.firstOrNull()?.name
     val modelLabel = Graph.catalog.selectedLabel()
     val serverText = when (rt) {
-        is RuntimeState.Running -> SSet.runningVersion((rt as RuntimeState.Running).version)
-        is RuntimeState.Starting -> SSet.starting
-        is RuntimeState.Crashed -> SSet.crashed
-        else -> SSet.stopped
+        is RuntimeState.Running -> "Running, OpenCode ${(rt as RuntimeState.Running).version}"
+        is RuntimeState.Starting -> "Starting…"
+        is RuntimeState.Crashed -> "Crashed"
+        else -> "Stopped"
     }
 
-    Column(Modifier.fillMaxSize().screenBackdrop("SettingsScreen1")) {
-        TopBar(S.settings, left = { IconBtn(Ic.Menu, onMenu) }, right = { IconBtn(Ic.Info, { nav.push(Route.About) }) }, serif = true)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
+    val almost = Oc.almost
+    // Cl0de: tiles filled like Claude's, no outline; other looks keep their outlined cards
+    val card = if (almost) Modifier.clip(Oc.round(22.dp)).background(c.surface) else Modifier.clip(Oc.round(22.dp)).border(1.dp, c.border, Oc.round(22.dp))
+    Box(Modifier.fillMaxSize().screenBackdrop("SettingsScreen1")) {
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Settings", left = { com.cl0de.app.ui.components.MenuBtn(onMenu) }, right = { IconBtn(Ic.Info, { nav.push(Route.About) }) }, serif = true)
+        Column(Modifier.weight(1f).verticalScroll(com.cl0de.app.ui.components.rememberKeptScroll("SettingsScreen")).navigationBarsPadding().padding(bottom = if (almost) 96.dp else 32.dp)) {
             // Account card (in Messenger, a profile like in Telegram)
             if (Oc.look.id == "messenger") Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Avatar(96.dp) { nav.push(Route.Profile) }
                 Spacer(Modifier.height(12.dp))
                 Txt(prefs.userName.ifBlank { "OpenCode" }, size = 22.sp, weight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                Txt(if (hasGo) "OpenCode Go" else SSet.freeModels, size = 14.sp, color = c.link, modifier = Modifier.padding(top = 2.dp))
+                Txt(if (hasGo) "OpenCode Go" else plan ?: "free models", size = 14.sp, color = c.link, modifier = Modifier.padding(top = 2.dp))
             } else Row(
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Oc.round(22.dp)).border(1.dp, c.border, Oc.round(22.dp))
-                    .clickable { nav.push(if (prefs.signedIn.isBlank()) Route.Login else Route.Providers) }.padding(horizontal = 20.dp, vertical = 18.dp),
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().riseIn(0).then(card)
+                    .clickable { nav.push(if (prefs.signedIn.isBlank()) Route.Login else Route.Providers) }.padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // the photo opens Profile, where it can be changed
+                com.cl0de.app.ui.screens.Avatar(48.dp) { nav.push(Route.Profile) }
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Txt(prefs.userName.ifBlank { "OpenCode" }, size = 19.sp)
                     Txt(
-                        when (prefs.signedIn) { "github" -> SSet.signedInWithGitHub; "email" -> SSet.signedInWithEmail; "key" -> SSet.usingApiKey; else -> SSet.notSignedIn },
+                        when (prefs.signedIn) { "github" -> "Signed in with GitHub"; "google" -> "Signed in with Google"; "email" -> "Signed in with email"; "key" -> "Using an API key"; else -> "Not signed in" },
                         size = 14.sp, color = c.textDim, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
                 Box(Modifier.clip(Oc.pill).background(c.text).padding(horizontal = 14.dp, vertical = 6.dp)) {
-                    Txt(if (hasGo) "Go" else S.free, size = 14.sp, color = c.bg)
+                    Txt(plan ?: "Free", size = 14.sp, color = c.bg, raw = plan != null && !hasGo)
                 }
-                Spacer(Modifier.width(10.dp)); Ico(Ic.ChevronRight, tint = c.textDim, size = 22.dp)
+                if (!almost) { Spacer(Modifier.width(10.dp)); Ico(Ic.ChevronRight, tint = c.textDim, size = 22.dp) }
             }
-            if (prefs.signedIn.isBlank()) {
-                Column(Modifier.padding(16.dp).fillMaxWidth().clip(Oc.round(22.dp)).border(1.dp, c.border, Oc.round(22.dp)).padding(24.dp)) {
-                    Txt(SSet.signInForMore, size = 21.sp)
-                    Txt(SSet.freeModelsShareLimit, size = 17.sp, color = c.textDim, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
-                    Pill(SSet.signIn, { nav.push(Route.Login) })
+            if (own.isNotEmpty()) Unit
+            else if (prefs.signedIn.isBlank()) {
+                Column(Modifier.padding(16.dp).fillMaxWidth().riseIn(1).then(card).padding(24.dp)) {
+                    Txt("Sign in for more", size = 21.sp)
+                    Txt("Free models share a limit per internet connection. Sign in with GitHub or Google for a free allowance of your own.", size = 17.sp, color = c.textDim, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+                    Pill("Sign in", { nav.push(Route.Login) })
                 }
-            } else if (!hasGo) {
-                Column(Modifier.padding(16.dp).fillMaxWidth().clip(Oc.round(22.dp)).border(1.dp, c.border, Oc.round(22.dp)).padding(24.dp)) {
-                    Txt(SSet.wantMoreModels, size = 21.sp)
-                    Txt(SSet.connectStrongerModels, size = 17.sp, color = c.textDim, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
-                    Pill(SSet.connect, { nav.push(Route.Providers) })
+            } else {
+                Column(Modifier.padding(16.dp).fillMaxWidth().riseIn(1).then(card).padding(24.dp)) {
+                    Txt("Want more models?", size = 21.sp)
+                    Txt("Connect OpenCode Go, Zen or any other provider to unlock stronger models.", size = 17.sp, color = c.textDim, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+                    Pill("Connect", { nav.push(Route.Providers) })
                 }
-            } else Spacer(Modifier.height(16.dp))
+            }
 
-            // Like in Claude: four short groups, the rest on nested screens.
-            SettingsGroup {
-                SettingsRow(SSet.profile, icon = Ic.User, onClick = { nav.push(Route.Profile) })
-                SettingsRow(SSet.billing, icon = Ic.Dollar, onClick = { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://opencode.ai/console")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) })
-                SettingsRow(SSet.usage, icon = Ic.Drop, onClick = { nav.push(Route.Usage) })
+            // Like in Claude: three short groups, the rest on nested screens. Fonts, sizes, the side menu,
+            // winter and the mascot's habits live under Appearance.
+            com.cl0de.app.ui.components.SectionLabel("Account")
+            SettingsGroup(Modifier.riseIn(2)) {
+                SettingsRow("Profile", icon = Ic.User, onClick = { nav.push(Route.Profile) })
+                SettingsRow("Usage", subtitle = "Limits and billing", icon = Ic.Chart, onClick = { nav.push(Route.Usage) })
+                SettingsRow("GitHub", subtitle = if (com.cl0de.app.data.GitHub.signedIn) "@" + prefs.githubLogin else "Let OpenCode work with your repos", icon = Ic.GitHub, onClick = { nav.push(Route.GitHub) })
             }
-            Spacer(Modifier.height(16.dp))
-            SettingsGroup {
-                SettingsRow(SSet.capabilities, subtitle = listOfNotNull(SSet.memory.takeIf { prefs.memoryEnabled }, modelLabel.takeIf { it.isNotBlank() }).joinToString(" · "), icon = Ic.Sliders, onClick = { nav.push(Route.Capabilities) })
+            com.cl0de.app.ui.components.SectionLabel("App")
+            SettingsGroup(Modifier.riseIn(3)) {
+                SettingsRow("Capabilities", subtitle = listOfNotNull(com.cl0de.app.data.I18n.t("Memory").takeIf { prefs.memoryEnabled }, modelLabel.takeIf { it.isNotBlank() }).joinToString(", "), icon = Ic.Sliders, onClick = { nav.push(Route.Capabilities) })
+                SettingsRow("Permissions", subtitle = mapOf("ask" to "Ask", "edits" to "Auto-edit", "auto" to "Auto")[prefs.permissionMode], icon = Ic.Shield, onClick = { nav.push(Route.PermissionsCfg) })
+                SettingsRow("Phone tools", subtitle = if (prefs.phoneTools) "OpenCode can act on this phone" else "Off", icon = Ic.Phone, onClick = { nav.push(Route.PhoneTools) })
+                SettingsRow("Connectors", subtitle = "MCP servers", icon = Ic.Puzzle, onClick = { nav.push(Route.Connectors) })
                 SettingsRow("OpenCode", subtitle = serverText, icon = Ic.Terminal, onClick = { nav.push(Route.OcSettings) })
-                SettingsRow(SOffline.title, subtitle = SOffline.settingsSubtitle, icon = Ic.Download, onClick = { nav.push(Route.OfflineModels) })
-                SettingsRow(SSet.connectors, subtitle = SSet.mcpServers, icon = Ic.Puzzle, onClick = { nav.push(Route.Connectors) })
-                SettingsRow("GitHub", subtitle = if (com.cl0de.app.data.GitHub.signedIn) "@" + prefs.githubLogin else SSet.letOpenCodeWorkRepos, icon = Ic.GitHub, onClick = { nav.push(Route.GitHub) })
-                SettingsRow(SSet.phoneTools, subtitle = if (prefs.phoneTools) SSet.phoneToolsOn else S.off, icon = Ic.Phone, onClick = { nav.push(Route.PhoneTools) })
-                SettingsRow(SSet.permissions, subtitle = mapOf("ask" to SSet.permissionAsk, "edits" to SSet.permissionAutoEdit, "auto" to SSet.permissionAuto)[prefs.permissionMode], icon = Ic.Shield, onClick = { nav.push(Route.PermissionsCfg) })
+                if (Graph.paths.localSupported && !Graph.devices.isRemote) SettingsRow("Storage", subtitle = "What takes space, and clearing it", icon = Ic.Drive, onClick = { nav.push(Route.Storage) })
+                // the Enter key opens in its own small window: three choices, the current one ticked
+                val enterMode = enterKeyModeFromPref(prefs.enterKeyModeValue)
+                var enterModeOpen by remember { mutableStateOf(false) }
+                val enterModeName = mapOf(EnterKeyMode.Physical to "Send on physical keyboard", EnterKeyMode.Always to "Always send", EnterKeyMode.Never to "Always new line")
+                SettingsRow("Enter key", subtitle = enterModeName.getValue(enterMode), icon = Ic.ArrowUp, chevron = true, onClick = { enterModeOpen = true })
+                if (enterModeOpen) com.cl0de.app.ui.components.PickerFrame("Enter key", { enterModeOpen = false }, skipHalf = false) {
+                    listOf(EnterKeyMode.Physical, EnterKeyMode.Always, EnterKeyMode.Never).forEach { mode ->
+                        com.cl0de.app.ui.components.PickRow(enterModeName.getValue(mode), { prefs.enterKeyModeValue = mode.prefValue(); enterModeOpen = false }, selected = mode == enterMode)
+                    }
+                    Txt("Shift+Enter adds a new line with a physical keyboard.", Modifier.padding(horizontal = 24.dp, vertical = 16.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+                }
+                // the language opens in its own small window: three choices, the current one ticked
+                var lang by remember { mutableStateOf(prefs.language) }
+                var langOpen by remember { mutableStateOf(false) }
+                val langName = mapOf("system" to "System", "en" to "English", "ru" to "Русский", "pt" to "Português (Brasil)", "id" to "Bahasa Indonesia", "zh" to "简体中文") + com.cl0de.app.data.I18n.custom
+                SettingsRow("Language", icon = Ic.Globe, trailing = { Txt(langName[lang] ?: "System", size = 16.sp, color = c.textDim) }, chevron = true, onClick = { langOpen = true })
+                if (langOpen) com.cl0de.app.ui.components.PickerFrame("Language", { langOpen = false }, skipHalf = false) {
+                    langName.forEach { (id, name) ->
+                        com.cl0de.app.ui.components.PickRow(name, { lang = id; prefs.language = id; com.cl0de.app.data.I18n.lang = id; langOpen = false },
+                            selected = lang == id, subtitle = if (id == "system") "Follows the phone's language" else null)
+                    }
+                    // the agent translates the app in a chat; the language appears here when it's done
+                    if (com.cl0de.app.data.LangMaker.available) com.cl0de.app.ui.components.PickRow("Didn't find your language? Make it yourself", {
+                        langOpen = false
+                        scope.launch { runCatching { com.cl0de.app.data.LangMaker.startChat() }.onSuccess { nav.openChat(it) }.onFailure { Graph.chats.toasts.tryEmit("Couldn't open a chat") } }
+                    }, selected = false, subtitle = "The agent translates the app in a chat")
+                    Txt("Language of the app's own words. The agent answers in the language you write to it.", Modifier.padding(horizontal = 24.dp, vertical = 16.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+                }
+                SettingsRow("Notifications", subtitle = if (prefs.liveNotify) "With progress on the lock screen" else null, icon = Ic.Bell, onClick = { dialog = "notify" })
+                SettingsRow("Vibration", subtitle = "Taps, sending, the mascot", icon = Ic.Phone, trailing = { var vib by remember { mutableStateOf(prefs.haptics) }; OcSwitch(vib) { vib = it; prefs.haptics = it } })
+                SettingsRow("Voice", subtitle = com.cl0de.app.data.Speech.label(), icon = Ic.Waveform, onClick = { dialog = "ttsVoice" })
+            }
+            com.cl0de.app.ui.components.SectionLabel("Appearance")
+            SettingsGroup(Modifier.riseIn(4)) {
+                ColorModeCards()
+                SettingsRow("Appearance", subtitle = "Interface, fonts, side menu, winter, the cloud", icon = Ic.Palette, onClick = { nav.push(Route.Appearance) })
+                SettingsRow("App icon", subtitle = AppIcons.all.firstOrNull { it.id == AppIcons.current(prefs.appIcon) }?.label, icon = Ic.Image, onClick = { iconSheet = true })
             }
             Spacer(Modifier.height(16.dp))
-            SettingsGroup {
-                SettingsRow(SSet.interfaceTitle, subtitle = com.cl0de.app.ui.theme.Looks.of(prefs.edition).title, icon = Ic.Laptop, onClick = { nav.push(Route.Edition) })
-                // the mascot tab: only in the Cl0de look
-                if (Oc.look.id == "cloud") SettingsRow("Cl0de", subtitle = SSet.mascotOutfitsGames, icon = Ic.Cloud, onClick = { nav.push(Route.MascotSettings) })
-                SettingsRow(SSet.colorMode, subtitle = prefs.colorMode.replaceFirstChar { it.uppercase() }, icon = Ic.Moon, onClick = { dialog = "color" })
-                SettingsRow(SSet.fontStyle, subtitle = if (prefs.fontStyle == "default") SSet.defaultLabel else SSet.systemLabel, icon = Ic.FontSize, onClick = { nav.push(Route.Appearance) })
-                SettingsRow(SSet.voice, subtitle = com.cl0de.app.data.Speech.label(), icon = Ic.Waveform, onClick = { dialog = "voice" })
-                SettingsRow("Bahasa / Language", subtitle = com.cl0de.app.data.AppLang.label(), icon = Ic.Globe, onClick = { dialog = "applang" })
-            }
-            Spacer(Modifier.height(16.dp))
-            SettingsGroup {
-                SettingsRow(SSet.hapticFeedback, icon = Ic.Vibrate, trailing = { OcSwitch(prefs.haptics) { prefs.haptics = it } })
-                SettingsRow(SSet.progressOnLockScreen, subtitle = SSet.progressOnLockScreenSub, icon = Ic.ListCheck, trailing = { OcSwitch(prefs.liveNotify) { prefs.liveNotify = it } })
-                SettingsRow(SSet.costBeforeSending, subtitle = SSet.costBeforeSendingSub, icon = Ic.Dollar, trailing = { OcSwitch(prefs.costHint) { prefs.costHint = it } })
-                SettingsRow(SSet.notifications, icon = Ic.Bell, onClick = {
-                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                })
-                SettingsRow(SSet.appIcon, subtitle = AppIcons.all.firstOrNull { it.id == prefs.appIcon }?.label, icon = Ic.Image, onClick = { iconSheet = true })
-            }
-            Spacer(Modifier.height(16.dp))
-            SettingsGroup {
-                SettingsRow(SSet.reportBug, subtitle = SSet.reportBugSub, icon = Ic.Warning, onClick = { dialog = "bug" })
+            SettingsGroup(Modifier.riseIn(5)) {
+                SettingsRow("Report a bug", subtitle = "Opens an issue on GitHub with the details filled in", icon = Ic.Warning, onClick = { dialog = "bug" })
             }
             if (prefs.signedIn.isNotBlank()) {
                 Spacer(Modifier.height(16.dp))
-                SettingsGroup {
-                    SettingsRow(SSet.logOut, icon = Ic.External, titleColor = c.danger, onClick = {
+                SettingsGroup(Modifier.riseIn(6)) {
+                    SettingsRow("Log out", icon = Ic.External, titleColor = c.danger, onClick = {
                         scope.launch {
                             for (pid in listOf("opencode", "opencode-go", "github-copilot", "google", "groq", "openrouter")) runCatching { Graph.api.removeAuth(pid) }
                             runCatching { Graph.api.disposeAll() }
@@ -182,20 +218,51 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
                     })
                 }
             }
+            // as after a fresh install: settings, chats on this phone, memory, keys and the environment all go,
+            // and the welcome comes again
+            Spacer(Modifier.height(16.dp))
+            SettingsGroup(Modifier.riseIn(7)) {
+                SettingsRow("Full reset", subtitle = "Erases everything and starts over, as after installing", icon = Ic.Trash, titleColor = c.danger, onClick = { dialog = "wipe" })
+            }
         }
     }
 
-    if (dialog == "bug") BugDialog { dialog = null }
-    when (dialog) {
-        "voice" -> ChoiceDialog(SSet.speechLanguage, com.cl0de.app.data.Speech.languages.map { Triple(it.first, it.second, null) }, prefs.speechLang, { prefs.speechLang = it }) { dialog = null }
-        "applang" -> ChoiceDialog("Bahasa / Language", com.cl0de.app.data.AppLang.options.map { Triple(it.first, it.second, null) }, prefs.appLang, { prefs.appLang = it; com.cl0de.app.data.AppLang.applyRule() }) { dialog = null }
-        "color" -> ChoiceDialog(SSet.colorMode, listOf(Triple("system", SSet.systemLabel, Ic.Phone), Triple("light", SSet.lightLabel, Ic.Sun), Triple("dark", SSet.darkLabel, Ic.Moon)), prefs.colorMode, { prefs.colorMode = it }) { dialog = null }
-        "font" -> ChoiceDialog(SSet.fontStyle, listOf(Triple("default", SSet.defaultSerifHeadings, null), Triple("system", SSet.systemLabel, Ic.Phone)), prefs.fontStyle, { prefs.fontStyle = it }) { dialog = null }
-        "size" -> ChoiceDialog(SSet.textSize, listOf(Triple("small", SSet.smallLabel, null), Triple("medium", SSet.mediumLabel, null), Triple("large", SSet.largeLabel, null)), prefs.textSize, { prefs.textSize = it }) { dialog = null }
-        "scale" -> ChoiceDialog(SSet.displaySize, listOf(Triple("90", SSet.compactLabel, null), Triple("100", SSet.defaultLabel, null), Triple("110", SSet.largeLabel, null), Triple("120", SSet.extraLargeLabel, null)), prefs.uiScale, { prefs.uiScale = it }) { dialog = null }
-        "code" -> ChoiceDialog(SSet.codeFont, listOf(Triple("mono", SSet.monospaceLabel, null), Triple("system", SSet.systemLabel, null)), prefs.codeFont, { prefs.codeFont = it }) { dialog = null }
+    if (almost) SettingsSearchBar(nav, Modifier.align(Alignment.BottomCenter))
     }
-    if (modelSheet) ModelSheet(onDismiss = { modelSheet = false }, onOfflineModels = { modelSheet = false; nav.push(Route.OfflineModels) })
+
+    if (dialog == "wipe") OcDialog("Erase everything?", { dialog = null }, confirmText = "Erase", danger = true, onConfirm = {
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        if (am?.clearApplicationUserData() != true) Graph.chats.toasts.tryEmit("Couldn't erase")
+    }) {
+        Txt("Settings, chats kept on this phone, memory, keys and the OpenCode environment are deleted. The app closes and opens like the first time. This can't be undone.", size = 15.sp, color = c.textDim, lineHeight = 21.sp)
+    }
+
+    if (dialog == "bug") BugDialog(onChat = if (com.cl0de.app.data.BugReport.chatAvailable) ({
+        dialog = null
+        scope.launch { runCatching { com.cl0de.app.data.BugReport.startChat() }.onSuccess { nav.openChat(it) }.onFailure { Graph.chats.toasts.tryEmit("Couldn't open a chat") } }
+    }) else null) { dialog = null }
+    if (dialog == "ttsVoice") VoicePickerDialog(onLanguage = { dialog = "voice" }) { dialog = null }
+    when (dialog) {
+        "voice" -> ChoiceDialog("Speech language", com.cl0de.app.data.Speech.languages.map { Triple(it.first, it.second, null) }, prefs.speechLang, { prefs.speechLang = it }) { dialog = "ttsVoice" }
+        "notify" -> OcDialog("Notifications", { dialog = null }) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt("Progress on lock screen", size = 16.sp, color = c.text)
+                        Txt("What the agent is doing, with Allow and Deny buttons", size = 14.sp, color = c.textDim)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    var live by remember { mutableStateOf(prefs.liveNotify) }
+                    OcSwitch(live) { live = it; prefs.liveNotify = it }
+                }
+                Spacer(Modifier.height(14.dp))
+                com.cl0de.app.ui.components.SmallButton("System settings", {
+                    ctx.openIn(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                })
+            }
+        }
+    }
+    if (modelSheet) ModelSheet { modelSheet = false }
     if (iconSheet) IconPickerSheet { iconSheet = false }
 }
 
@@ -206,22 +273,176 @@ fun CapabilitiesScreen(nav: Nav) {
     val prefs = Graph.prefs
     var modelSheet by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().screenBackdrop("SettingsScreen2")) {
-        TopBar(SSet.capabilities, left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
+        TopBar("Capabilities", left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
+        Column(Modifier.weight(1f).verticalScroll(com.cl0de.app.ui.components.rememberKeptScroll("CapabilitiesScreen")).navigationBarsPadding().padding(bottom = 32.dp)) {
             SettingsGroup {
-                SettingsRow(S.model, subtitle = Graph.catalog.selectedLabel(), icon = Ic.Cpu, onClick = { modelSheet = true })
-                SettingsRow(SSet.modelsAndSmallModel, icon = Ic.Sparkle, onClick = { nav.push(Route.Models) })
+                SettingsRow("Model", subtitle = Graph.catalog.selectedLabel(), icon = Ic.Cpu, onClick = { modelSheet = true })
+                SettingsRow("Models & small model", icon = Ic.Sparkle, onClick = { nav.push(Route.Models) })
+                SettingsRow(com.cl0de.app.data.SOffline.title, subtitle = com.cl0de.app.data.SOffline.settingsSubtitle, icon = Ic.Download, onClick = { nav.push(Route.OfflineModels) })
             }
             Spacer(Modifier.height(16.dp))
             SettingsGroup {
-                SettingsRow(SSet.memory, subtitle = if (prefs.memoryEnabled) SSet.shelvesCount(com.cl0de.app.data.Memory.shelves().size) else S.off, icon = Ic.Scroll, onClick = { nav.push(Route.Memory) })
-                SettingsRow(SSet.agents, subtitle = prefs.agent.replaceFirstChar { it.uppercase() }, icon = Ic.Bot, onClick = { nav.push(Route.Agents) })
-                SettingsRow(SSet.team, subtitle = when (prefs.teamMode) { "manual" -> SSet.yourTeamHelpers(com.cl0de.app.data.Team.members.size); "auto" -> SSet.automaticHelpers(com.cl0de.app.data.Team.max); else -> S.off }, icon = Ic.Users, onClick = { nav.push(Route.Team) })
-                SettingsRow("Skills", subtitle = SSet.skillsTypeInChat(com.cl0de.app.data.Skills.local().size), icon = Ic.Scroll, onClick = { nav.push(Route.Skills) })
+                SettingsRow("Memory", subtitle = if (prefs.memoryEnabled) "${com.cl0de.app.data.Memory.shelves().size} shelves" else "Off", icon = Ic.Scroll, onClick = { nav.push(Route.Memory) })
+                SettingsRow("Custom instructions", subtitle = com.cl0de.app.data.Instructions.active()?.name ?: com.cl0de.app.data.I18n.t("Off"), icon = Ic.Edit, onClick = { nav.push(Route.Instructions) })
+                SettingsRow("Agents", subtitle = prefs.agent.replaceFirstChar { it.uppercase() }, icon = Ic.Bot, onClick = { nav.push(Route.Agents) })
+                SettingsRow("Orchestra", subtitle = com.cl0de.app.ui.components.teamLabel(), icon = Ic.Users, onClick = { nav.push(Route.Team) })
+                SettingsRow("Mega search", subtitle = if (prefs.megaEnabled) "Beta, in the model menu" else "Beta, off", icon = Ic.Globe, onClick = { nav.push(Route.MegaSettings) })
+                SettingsRow("Skills", subtitle = "${com.cl0de.app.data.Skills.local().size} skills, type / in a chat", icon = Ic.Scroll, onClick = { nav.push(Route.Skills) })
+                SettingsRow("Widgets", subtitle = "The agent makes them for your home screen", icon = Ic.Sections, onClick = { nav.push(Route.Widgets) })
+            }
+            // Cl0de: the empty space under the list gets a small cloud with a hint
+            if (Oc.look.id == "cloud") Column(Modifier.fillMaxWidth().padding(top = 72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                com.cl0de.app.ui.components.MiniCloudIcon(56.dp)
+                Spacer(Modifier.height(14.dp))
+                Txt("Start with Model: the rest can wait.", size = 15.sp, color = c.textDim)
             }
         }
     }
-    if (modelSheet) ModelSheet(onDismiss = { modelSheet = false }, onOfflineModels = { modelSheet = false; nav.push(Route.OfflineModels) })
+    if (modelSheet) ModelSheet { modelSheet = false }
+}
+
+/**
+ * Custom instructions, like "personal preferences" in Claude, in named sets: the user's own words that go to the
+ * model with every message. One set is active; a switch turns them all off. What a set says is the user's choice
+ * and responsibility, and the screen says so; the model and its provider still decide what they answer.
+ */
+@Composable
+fun InstructionsScreen(nav: Nav) {
+    val c = Oc.c
+    val prefs = Graph.prefs
+    val I = com.cl0de.app.data.Instructions
+    var sets by remember { mutableStateOf(I.sets()) }
+    var active by remember { mutableStateOf(prefs.activeInstructions) }
+    var on by remember { mutableStateOf(prefs.instructionsOn) }
+    var instead by remember { mutableStateOf(prefs.instructionsReplacePersona) }
+    var deleting by remember { mutableStateOf<String?>(null) }
+    // the open set's text lives here so a file or the clipboard can be added to what is on screen
+    var editText by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    fun reload() { sets = I.sets(); active = prefs.activeInstructions }
+    fun pick(id: String) { prefs.activeInstructions = id; active = id; editText = null }
+    fun setText(id: String, t: String) { I.upsert((I.sets().firstOrNull { it.id == id } ?: return).copy(text = t)); editText = id to t; sets = I.sets() }
+    // .md, .txt or any text file: a new set named after the file, or (adding) the file's text under the open set's
+    var adding by remember { mutableStateOf(false) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri ->
+            val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { String(it.readBytes().take(400_000).toByteArray(), Charsets.UTF_8) } }.getOrNull() ?: return@forEach
+            val name = com.cl0de.app.data.Attachments.describe(ctx, uri).name.substringBeforeLast('.').ifBlank { com.cl0de.app.data.I18n.t("Set") }
+            if (adding && active.isNotEmpty()) {
+                val cur = I.sets().firstOrNull { it.id == active }?.text.orEmpty()
+                setText(active, if (cur.isBlank()) text.trim() else cur.trimEnd() + "\n\n" + text.trim())
+            } else {
+                val n = com.cl0de.app.data.Instructions.Set(I.newId(), name, text.trim())
+                I.upsert(n); pick(n.id)
+            }
+        }
+        reload()
+    }
+    Column(Modifier.fillMaxSize().screenBackdrop("InstructionsScreen").imePadding()) {
+        TopBar("Custom instructions", left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
+        Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
+            SettingsGroup {
+                SettingsRow("Use custom instructions", subtitle = "Sent to the model with every message, in every chat", icon = Ic.Edit, trailing = { OcSwitch(on) { on = it; prefs.instructionsOn = it } })
+                SettingsRow("Instead of Cl0de's character", subtitle = "Only your set goes to the model, without the cloud's own personality", icon = Ic.Cloud, trailing = { OcSwitch(instead) { instead = it; prefs.instructionsReplacePersona = it } })
+            }
+            Txt(
+                "You decide what goes here and you are responsible for it. The model and its provider still decide what they answer.",
+                Modifier.padding(horizontal = 20.dp, vertical = 12.dp), size = 13.sp, color = c.textDim, lineHeight = 19.sp,
+            )
+            SectionLabel("Sets")
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                sets.forEach { s ->
+                    val sel = s.id == active
+                    val shape = Oc.round(18.dp)
+                    Column(
+                        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, if (sel) c.text.copy(alpha = 0.5f) else c.border, shape)
+                            .then(if (sel) Modifier else Modifier.tap(scale = 0.99f) { pick(s.id) }).padding(14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioDot(sel)
+                            Spacer(Modifier.width(12.dp))
+                            if (sel) {
+                                var name by remember(s.id) { mutableStateOf(s.name) }
+                                androidx.compose.foundation.text.BasicTextField(
+                                    name, { name = it; I.upsert(s.copy(name = it, text = I.sets().firstOrNull { x -> x.id == s.id }?.text ?: s.text)) },
+                                    Modifier.weight(1f), singleLine = true,
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = Oc.body),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(c.text),
+                                )
+                                Txt("Delete", Modifier.clip(Oc.pill).tap { deleting = s.id }.padding(horizontal = 8.dp, vertical = 4.dp), size = 14.sp, color = c.textDim)
+                            } else Column(Modifier.weight(1f)) {
+                                Txt(s.name, size = 16.sp, weight = FontWeight.Medium, maxLines = 1, raw = true)
+                                Txt(s.text.ifBlank { "Empty" }, size = 13.sp, color = c.textDim, maxLines = 2, raw = s.text.isNotBlank())
+                            }
+                        }
+                        if (sel) {
+                            Spacer(Modifier.height(12.dp))
+                            val text = editText?.takeIf { it.first == s.id }?.second ?: s.text
+                            com.cl0de.app.ui.components.OcTextField(
+                                text, { setText(s.id, it) },
+                                placeholder = "Paste a prompt or write your own. For example: answer briefly, in Russian, explain code step by step", singleLine = false, minLines = 8,
+                            )
+                            // how big it is: every message carries it, so a long set costs tokens each time
+                            Txt(
+                                "${text.length} " + com.cl0de.app.data.I18n.t("characters") + ", ~${(text.length + 3) / 4} " + com.cl0de.app.data.I18n.t("tokens with every message"),
+                                Modifier.padding(top = 6.dp, start = 4.dp), size = 12.sp, color = c.textDim, raw = true,
+                            )
+                            Row(Modifier.padding(top = 8.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                com.cl0de.app.ui.components.SmallButton("Paste", {
+                                    val t = clip.getText()?.text.orEmpty()
+                                    if (t.isNotBlank()) setText(s.id, if (text.isBlank()) t.trim() else text.trimEnd() + "\n\n" + t.trim())
+                                })
+                                com.cl0de.app.ui.components.SmallButton("Add from file", { adding = true; picker.launch(arrayOf("text/*", "application/octet-stream")) })
+                                com.cl0de.app.ui.components.SmallButton("Copy set", {
+                                    val n = s.copy(id = I.newId(), name = s.name + " 2", text = text)
+                                    I.upsert(n); pick(n.id); reload()
+                                })
+                                com.cl0de.app.ui.components.SmallButton("Share as .md", {
+                                    runCatching {
+                                        val f = java.io.File(ctx.cacheDir, "view/instructions").apply { mkdirs() }.let { java.io.File(it, s.name.replace(Regex("[/\\\\:*?\"<>|]"), "_").ifBlank { "instructions" } + ".md") }
+                                        f.writeText(text)
+                                        com.cl0de.app.ui.components.OutFiles.share(ctx, f)
+                                    }
+                                })
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Txt(
+                        "+ New set", Modifier.clip(Oc.pill).tap {
+                            val n = com.cl0de.app.data.Instructions.Set(I.newId(), com.cl0de.app.data.I18n.t("Set") + " ${sets.size + 1}", "")
+                            I.upsert(n); pick(n.id); reload()
+                        }.padding(vertical = 8.dp, horizontal = 4.dp),
+                        size = 15.sp, color = c.link, weight = FontWeight.Medium,
+                    )
+                    // a prompt saved as a file (.md, .txt): each file becomes a set named after it
+                    Txt(
+                        "Import .md or .txt", Modifier.clip(Oc.pill).tap { adding = false; picker.launch(arrayOf("text/*", "application/octet-stream")) }.padding(vertical = 8.dp, horizontal = 4.dp),
+                        size = 15.sp, color = c.link, weight = FontWeight.Medium,
+                    )
+                }
+                if (sets.isNotEmpty() && active.isNotEmpty()) Txt(
+                    "Use no set", Modifier.clip(Oc.pill).tap { pick("") }.padding(vertical = 4.dp, horizontal = 4.dp), size = 14.sp, color = c.textDim,
+                )
+            }
+        }
+    }
+    deleting?.let { id ->
+        OcDialog("Delete this set?", { deleting = null }, "Delete", { I.remove(id); deleting = null; reload() }, danger = true) {
+            Txt("Its text is gone for good.", size = 16.sp, color = c.textDim)
+        }
+    }
+}
+
+/** A round choice mark: a ring, filled in the middle when chosen. */
+@Composable
+private fun RadioDot(on: Boolean) {
+    val c = Oc.c
+    Box(Modifier.size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).border(1.5.dp, if (on) c.text else c.textDim.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+        if (on) Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.text))
+    }
 }
 
 /** "OpenCode": the server on the phone, providers, config, like the Claude Code section in Claude. */
@@ -231,74 +452,208 @@ fun OcSettingsScreen(nav: Nav) {
     val rt by Graph.runtime.state.collectAsState()
     Column(Modifier.fillMaxSize().screenBackdrop("SettingsScreen3")) {
         TopBar("OpenCode", left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(com.cl0de.app.ui.components.rememberKeptScroll("OcSettingsScreen")).navigationBarsPadding().padding(bottom = 32.dp)) {
             SettingsGroup {
-                SettingsRow(S.providers, subtitle = SSet.signInsAndApiKeys, icon = Ic.Key, onClick = { nav.push(Route.Providers) })
-                SettingsRow(SSet.localServer, subtitle = when (rt) {
-                    is RuntimeState.Running -> SSet.runningVersion((rt as RuntimeState.Running).version)
-                    is RuntimeState.Starting -> SSet.starting; is RuntimeState.Crashed -> SSet.restarting; else -> SSet.stopped
+                SettingsRow("Providers", subtitle = "Sign-ins, API keys, your own server (Ollama, vLLM)", icon = Ic.Key, onClick = { nav.push(Route.Providers) })
+                SettingsRow("Local server", subtitle = when (rt) {
+                    is RuntimeState.Running -> "Running, OpenCode ${(rt as RuntimeState.Running).version}"
+                    is RuntimeState.Starting -> "Starting…"; is RuntimeState.Crashed -> "Restarting…"; else -> "Stopped"
                 }, icon = Ic.Server, onClick = { nav.push(Route.Server) })
                 SettingsRow("Config (opencode.json)", icon = Ic.Code, onClick = { nav.push(Route.ConfigEditor) })
-                SettingsRow(SSet.backupAndMove, subtitle = SSet.everythingInOneFile, icon = Ic.Archive, onClick = { nav.push(Route.Backup) })
+                if (Graph.paths.localSupported && !Graph.devices.isRemote) {
+                    SettingsRow("Files", subtitle = "Everything in the local Ubuntu", icon = Ic.Folder, onClick = { nav.push(Route.Files("/root")) })
+                    SettingsRow("Terminal", subtitle = "Run commands in Ubuntu yourself", icon = Ic.Terminal, onClick = { nav.push(Route.Terminal) })
+                    SettingsRow("Storage", subtitle = "What takes space, and clearing it", icon = Ic.Drive, onClick = { nav.push(Route.Storage) })
+                }
+                SettingsRow("Backup & move", subtitle = "Everything in one file", icon = Ic.Archive, onClick = { nav.push(Route.Backup) })
             }
         }
     }
 }
 
-/** "Font style": font, text and interface size, code, one screen instead of five rows. */
+/** "Appearance": everything that is only taste, out of the way of the main settings, like Claude's own page. */
 @Composable
 fun AppearanceScreen(nav: Nav) {
     val c = Oc.c
     val prefs = Graph.prefs
     var dialog by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().screenBackdrop("SettingsScreen4")) {
-        TopBar(SSet.fontStyle, left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
+        TopBar("Appearance", left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
+        Column(Modifier.weight(1f).verticalScroll(com.cl0de.app.ui.components.rememberKeptScroll("AppearanceScreen")).navigationBarsPadding().padding(bottom = 32.dp)) {
             SettingsGroup {
-                SettingsRow("Font", subtitle = if (prefs.fontStyle == "default") SSet.defaultSerifReplies else SSet.systemLabel, icon = Ic.FontSize, onClick = { dialog = "font" })
-                SettingsRow(SSet.textSize, subtitle = prefs.textSize.replaceFirstChar { it.uppercase() }, icon = Ic.File, onClick = { dialog = "size" })
-                SettingsRow(SSet.displaySize, subtitle = when (prefs.uiScale) { "90" -> SSet.compactLabel; "110" -> SSet.largeLabel; "120" -> SSet.extraLargeLabel; else -> SSet.defaultLabel }, icon = Ic.Expand, onClick = { dialog = "scale" })
+                ColorModeCards()
+                SettingsRow("Interface", subtitle = com.cl0de.app.ui.theme.Looks.of(prefs.edition).title, icon = Ic.Palette, onClick = { nav.push(Route.Edition) })
+                if (prefs.colorMode != "light") SettingsRow("AMOLED black", subtitle = "Pure black in the dark theme", icon = Ic.Moon, trailing = { OcSwitch(prefs.amoled) { prefs.amoled = it } })
+                SettingsRow(
+                    "Accent color", subtitle = com.cl0de.app.ui.theme.ACCENTS.firstOrNull { it.first == prefs.accentColor }?.second ?: "Default",
+                    icon = Ic.Palette, onClick = { dialog = "accent" },
+                    trailing = { Box(Modifier.size(18.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.accent)) },
+                )
             }
-            Spacer(Modifier.height(16.dp))
+            com.cl0de.app.ui.components.SectionLabel("Text")
             SettingsGroup {
-                SettingsRow(SSet.codeFont, subtitle = if (prefs.codeFont == "mono") SSet.monospaceLabel else SSet.systemLabel, icon = Ic.Terminal, onClick = { dialog = "code" })
-                SettingsRow(SSet.wrapLongLines, icon = Ic.Diff, trailing = { OcSwitch(prefs.wrapLines) { prefs.wrapLines = it } })
+                SettingsRow("Font", subtitle = if (prefs.fontStyle == "default") "Default (serif replies)" else "System", icon = Ic.FontSize, onClick = { dialog = "font" })
+                SettingsRow("Text size", subtitle = TEXT_SIZES.firstOrNull { it.first == prefs.textSize }?.second ?: "Medium", icon = Ic.File, onClick = { dialog = "size" })
+                SettingsRow("Display size", subtitle = when (prefs.uiScale) { "90" -> "Compact"; "110" -> "Large"; "120" -> "Extra large"; else -> "Default" }, icon = Ic.Expand, onClick = { dialog = "scale" })
+            }
+            com.cl0de.app.ui.components.SectionLabel("Replies")
+            SettingsGroup {
+                SettingsRow("Reply font", subtitle = mapOf("sans" to "Sans", "serif" to "Serif", "mono" to "Monospace")[prefs.replyFont] ?: "The look's own", icon = Ic.FontSize, onClick = { dialog = "replyFont" })
+                SettingsRow("Line spacing", subtitle = mapOf("tight" to "Tight", "loose" to "Loose")[prefs.lineSpacing] ?: "Normal", icon = Ic.Menu, onClick = { dialog = "lines" })
+                SettingsRow("Space between messages", subtitle = mapOf("compact" to "Compact", "roomy" to "Roomy")[prefs.chatDensity] ?: "Normal", icon = Ic.Expand, onClick = { dialog = "density" })
+            }
+            com.cl0de.app.ui.components.ChatPictureSettings()
+            com.cl0de.app.ui.components.SectionLabel("Code")
+            SettingsGroup {
+                SettingsRow("Code font", subtitle = if (prefs.codeFont == "mono") "Monospace" else "System", icon = Ic.Terminal, onClick = { dialog = "code" })
+                SettingsRow("Code text size", subtitle = CODE_SIZES.first { it.first == prefs.codeSize }.second, icon = Ic.FontSize, onClick = { dialog = "codeSize" })
+                SettingsRow("Wrap long lines", icon = Ic.Diff, trailing = { OcSwitch(prefs.wrapLines) { prefs.wrapLines = it } })
+                SettingsRow("+ and − in changes", icon = Ic.Diff, trailing = { OcSwitch(prefs.diffSigns) { prefs.diffSigns = it } })
+            }
+            com.cl0de.app.ui.components.SectionLabel("More")
+            SettingsGroup {
+                SettingsRow("Side menu and layout", subtitle = "Sections, tabs, chat groups, the + menu", icon = Ic.Menu, chevron = true, onClick = { nav.push(Route.Layout) })
+                SettingsRow("Winter", subtitle = if (prefs.winter) "Snow, frost and the New Year, 1 December to 15 January" else "Off", icon = Ic.Sparkle, chevron = true, onClick = { nav.push(Route.Winter) })
+                SettingsRow("Cl0de", subtitle = "How the cloud reacts, outfits", icon = Ic.Cloud, chevron = true, onClick = { nav.push(Route.MascotSettings) })
             }
         }
     }
     when (dialog) {
-        "font" -> ChoiceDialog("Font", listOf(Triple("default", SSet.defaultSerifReplies, null), Triple("system", SSet.systemLabel, Ic.Phone)), prefs.fontStyle, { prefs.fontStyle = it }) { dialog = null }
-        "size" -> ChoiceDialog(SSet.textSize, listOf(Triple("small", SSet.smallLabel, null), Triple("medium", SSet.mediumLabel, null), Triple("large", SSet.largeLabel, null)), prefs.textSize, { prefs.textSize = it }) { dialog = null }
-        "scale" -> ChoiceDialog(SSet.displaySize, listOf(Triple("90", SSet.compactLabel, null), Triple("100", SSet.defaultLabel, null), Triple("110", SSet.largeLabel, null), Triple("120", SSet.extraLargeLabel, null)), prefs.uiScale, { prefs.uiScale = it }) { dialog = null }
-        "code" -> ChoiceDialog(SSet.codeFont, listOf(Triple("mono", SSet.monospaceLabel, null), Triple("system", SSet.systemLabel, null)), prefs.codeFont, { prefs.codeFont = it }) { dialog = null }
+        "accent" -> ChoiceDialog("Accent color", com.cl0de.app.ui.theme.ACCENTS.map { (hex, name) -> Triple(hex, name, null) }, prefs.accentColor, { prefs.accentColor = it }) { dialog = null }
+        "font" -> ChoiceDialog("Font", listOf(Triple("default", "Default (serif replies)", null), Triple("system", "System", Ic.Phone)), prefs.fontStyle, { prefs.fontStyle = it }) { dialog = null }
+        "size" -> ChoiceDialog("Text size", TEXT_SIZES, prefs.textSize, { prefs.textSize = it }) { dialog = null }
+        "scale" -> ChoiceDialog("Display size", listOf(Triple("90", "Compact", null), Triple("100", "Default", null), Triple("110", "Large", null), Triple("120", "Extra large", null)), prefs.uiScale, { prefs.uiScale = it }) { dialog = null }
+        "replyFont" -> ChoiceDialog("Reply font", listOf(Triple("", "The look's own", null), Triple("sans", "Sans", null), Triple("serif", "Serif", null), Triple("mono", "Monospace", null)), prefs.replyFont, { prefs.replyFont = it }) { dialog = null }
+        "lines" -> ChoiceDialog("Line spacing", listOf(Triple("tight", "Tight", null), Triple("", "Normal", null), Triple("loose", "Loose", null)), prefs.lineSpacing, { prefs.lineSpacing = it }) { dialog = null }
+        "density" -> ChoiceDialog("Space between messages", listOf(Triple("compact", "Compact", null), Triple("", "Normal", null), Triple("roomy", "Roomy", null)), prefs.chatDensity, { prefs.chatDensity = it }) { dialog = null }
+        "code" -> ChoiceDialog("Code font", listOf(Triple("mono", "Monospace", null), Triple("system", "System", null)), prefs.codeFont, { prefs.codeFont = it }) { dialog = null }
+        "codeSize" -> ChoiceDialog("Code text size", CODE_SIZES.map { Triple(it.first, it.second, null) }, prefs.codeSize, { prefs.codeSize = it }) { dialog = null }
     }
 }
 
 /** What happened: a couple of lines and, optionally, the tail of the server log; then GitHub opens. */
 @Composable
-private fun BugDialog(onDismiss: () -> Unit) {
+private fun BugDialog(onChat: (() -> Unit)?, onDismiss: () -> Unit) {
     val c = Oc.c
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var what by remember { mutableStateOf("") }
     var withLog by remember { mutableStateOf(true) }
-    OcDialog(SSet.reportBug, onDismiss, confirmText = SSet.openGitHub, onConfirm = {
-        com.cl0de.app.data.BugReport.open(ctx, "Bug: " + what.trim().lineSequence().firstOrNull().orEmpty().take(70), what, withLog)
+    OcDialog("Report a bug", onDismiss, confirmText = "Open GitHub", onConfirm = {
+        com.cl0de.app.data.BugReport.open(ctx, "Bug: " + what.trim().lineSequence().firstOrNull().orEmpty().take(70), what, withLog) // i18n-ignore
         onDismiss()
     }) {
         Column {
-            Txt(SSet.bugQuestion, size = 15.sp, color = c.textDim)
+            Txt("What did you do, and what went wrong?", size = 15.sp, color = c.textDim)
             Spacer(Modifier.height(10.dp))
-            OcTextField(what, { what = it }, Modifier.fillMaxWidth(), placeholder = SSet.bugPlaceholder, singleLine = false, minLines = 3)
+            OcTextField(what, { what = it }, Modifier.fillMaxWidth(), placeholder = "The chat froze after…", singleLine = false, minLines = 3)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Txt(SSet.attachServerLog, size = 15.sp)
-                    Txt(SSet.lastLinesKeysRemoved, size = 13.sp, color = c.textDim)
+                    Txt("Attach server log", size = 15.sp)
+                    Txt("Last lines, passwords and keys removed", size = 13.sp, color = c.textDim)
                 }
                 OcSwitch(withLog) { withLog = it }
             }
             Spacer(Modifier.height(8.dp))
-            Txt(SSet.bugGitHubNote, size = 13.sp, color = c.textDim, lineHeight = 18.sp)
+            Txt("You'll see everything on GitHub before you send it. Needs a GitHub account.", size = 13.sp, color = c.textDim, lineHeight = 18.sp)
+            // the easier way: say it in your own words, the agent asks what's missing and writes the issue
+            if (onChat != null) {
+                Spacer(Modifier.height(14.dp))
+                com.cl0de.app.ui.components.SmallButton("Tell the agent in a chat instead", onChat)
+            }
         }
     }
 }
+
+/** The reading voices installed for the speech language: tap one to hear it, the tick marks the one in use. */
+@Composable
+private fun VoicePickerDialog(onLanguage: () -> Unit, onDismiss: () -> Unit) {
+    val c = Oc.c
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = Graph.prefs
+    var tts by remember { mutableStateOf<android.speech.tts.TextToSpeech?>(null) }
+    var voices by remember { mutableStateOf<List<android.speech.tts.Voice>>(emptyList()) }
+    var picked by remember { mutableStateOf(prefs.ttsVoice) }
+    val sample = if (com.cl0de.app.data.Speech.tag().startsWith("ru")) "Привет! Так я буду читать ответы вслух." else "Hi! This is how I'll read replies aloud."
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        var t: android.speech.tts.TextToSpeech? = null
+        t = android.speech.tts.TextToSpeech(ctx.applicationContext) { st ->
+            if (st == android.speech.tts.TextToSpeech.SUCCESS) { tts = t; voices = com.cl0de.app.data.Speech.voicesFor(t!!, com.cl0de.app.data.Speech.ttsLocale(sample)) }
+        }
+        onDispose { t?.stop(); t?.shutdown() }
+    }
+    fun quality(v: android.speech.tts.Voice) = com.cl0de.app.data.I18n.t(when {
+        v.quality >= android.speech.tts.Voice.QUALITY_VERY_HIGH -> "Natural"
+        v.quality >= android.speech.tts.Voice.QUALITY_HIGH -> "Clear"
+        else -> "Basic"
+    }) + if (v.isNetworkConnectionRequired) ", " + com.cl0de.app.data.I18n.t("online") else ""
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.clip(Oc.round(32.dp)).background(c.bg).border(1.dp, c.border, Oc.round(32.dp)).heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+            Txt("Voice", Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp), size = 22.sp)
+            SettingsRow("Speech language", subtitle = com.cl0de.app.data.Speech.label(), icon = Ic.Mic, onClick = onLanguage)
+            Txt("Reading voice", Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp), size = 17.sp)
+            Txt("Tap a voice to hear it.", Modifier.padding(start = 24.dp, bottom = 10.dp), size = 14.sp, color = c.textDim)
+            ChoiceRow("The most natural one", picked.isBlank(), { picked = ""; prefs.ttsVoice = ""; tts?.let { com.cl0de.app.data.Speech.applyVoice(it, sample); it.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "try") } })
+            if (tts != null && voices.isEmpty()) Txt("No voices for this language. Install them in Android settings → Text-to-speech.", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), size = 14.sp, color = c.textDim)
+            // the most natural voice and two more of the same language, not every voice the phone has
+            voices.drop(1).take(2).forEachIndexed { i, v ->
+                ChoiceRow("Voice ${i + 2}", picked == v.name, subtitle = quality(v), onClick = {
+                    picked = v.name; prefs.ttsVoice = v.name
+                    tts?.let { it.voice = v; it.setPitch(1f); it.speak(sample, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "try") }
+                })
+            }
+        }
+    }
+}
+
+/** Color mode as three small pictures of the app: light, dark and half of each for "system". */
+@Composable
+private fun ColorModeCards() {
+    val c = Oc.c
+    val prefs = Graph.prefs
+    // the row's own background: in a group the gaps between rows are the line color, and this row is not a band apart
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+    ) {
+        listOf("light" to "Light", "dark" to "Dark", "system" to "System").forEach { (k, l) ->
+            val on = prefs.colorMode == k
+            Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                val shape = Oc.round(14.dp)
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxWidth().height(64.dp).clip(shape)
+                        .border(if (on) 2.dp else 1.dp, if (on) c.text else c.border, shape)
+                        .clickable { prefs.colorMode = k },
+                ) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val light = androidx.compose.ui.graphics.Color(0xFFF6F5F2); val dark = androidx.compose.ui.graphics.Color(0xFF1B1B1D)
+                        when (k) {
+                            "light" -> drawRect(light)
+                            "dark" -> drawRect(dark)
+                            else -> {
+                                drawRect(light)
+                                val p = androidx.compose.ui.graphics.Path().apply { moveTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+                                drawPath(p, dark)
+                            }
+                        }
+                        // two lines of "text" and the input with its button
+                        val ink = if (k == "light") androidx.compose.ui.graphics.Color(0x55000000) else androidx.compose.ui.graphics.Color(0x66FFFFFF)
+                        val u = size.width / 10
+                        drawRoundRect(ink, androidx.compose.ui.geometry.Offset(u, size.height * 0.2f), androidx.compose.ui.geometry.Size(u * 5, 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(2f))
+                        drawRoundRect(ink, androidx.compose.ui.geometry.Offset(u, size.height * 0.33f), androidx.compose.ui.geometry.Size(u * 3.5f, 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(2f))
+                        drawRoundRect(ink, androidx.compose.ui.geometry.Offset(u, size.height * 0.62f), androidx.compose.ui.geometry.Size(u * 8, size.height * 0.22f), androidx.compose.ui.geometry.CornerRadius(8f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                        drawCircle(c.accent, size.height * 0.06f, androidx.compose.ui.geometry.Offset(u * 8.2f, size.height * 0.73f))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Txt(l, size = 14.sp, color = if (on) c.text else c.textDim)
+            }
+        }
+    }
+}
+
+/** The app's text size, the chat included: three steps were too few to read from arm's length or fit more in. */
+internal val TEXT_SIZES = listOf(
+    Triple("smaller", "Smaller", null), Triple("small", "Small", null), Triple("medium", "Medium", null),
+    Triple("large", "Large", null), Triple("larger", "Larger", null), Triple("largest", "Largest", null),
+)

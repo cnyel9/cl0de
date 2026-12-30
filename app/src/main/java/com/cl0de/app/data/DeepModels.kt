@@ -120,7 +120,12 @@ object DeepModels {
         .put("prompt", SDeep.agentPrompt)
         .put("tools", JSONObject().put("*", false))
 
-    /** Applied through the server: it writes the global config and picks it up at once (FreeModels.apply's shape). */
+    /**
+     * Applied through the server: it writes the global config and picks it up at once (FreeModels.apply's shape).
+     * Registration waits for a quiet moment (patchWhenQuiet): a config reload under a running reply cuts it
+     * off, and covers() inside makes an already-registered patch a no-op. Disconnect is the user's own tap,
+     * so it applies at once.
+     */
     private suspend fun apply(block: Boolean) {
         // "deep" is filtered out of the disabled list on the same patch: an
         // imported config can carry it there, which would hide the provider
@@ -148,44 +153,36 @@ object DeepModels {
             patch.put("agent", JSONObject().put(AGENT, JSONObject().put("disable", true)))
         }
         patch.put("disabled_providers", JSONArray(disabled))
-        Graph.api.patchGlobalConfig(OcJson.parseToJsonElement(patch.toString()) as JsonObject)
+        val json = OcJson.parseToJsonElement(patch.toString()) as JsonObject
+        if (block) Graph.api.patchWhenQuiet(json) else Graph.api.patchGlobalConfig(json)
     }
 
     /** Set only after a registration that refresh proved visible; a swallowed failure retries on the next server Running. */
     @Volatile private var synced = false
 
     /**
-     * Register the provider (every install, new and old) and, only for a
-     * latched fresh install, seed the default model. Called whenever the local
-     * server reaches Running, so a registration that lost a race with a still
-     * starting server is retried instead of lost. Never touches a remote
-     * device's server: the bridge only exists locally.
+     * Register the provider on every install. Called whenever the local server
+     * reaches Running (from PhoneBridge.register, next to the other provider
+     * provisioning), so a registration that lost a race with a still starting
+     * server is retried instead of lost. Never touches a remote device's
+     * server: the bridge only exists locally. No default-model seed: a fresh
+     * install follows the upstream onboarding, Deep is there in the picker.
      */
     suspend fun syncProvider() {
         if (synced) return
         if (Graph.devices.isRemote) return
         if (Graph.prefs.deepDisabled) return
         runCatching { apply(true) }
-        runCatching { Graph.api.disposeAll() }
         runCatching { Graph.catalog.refresh() }
-        // refresh() swallows its own failures, and every older caller discards
-        // the patch result: only the default model actually sitting in the
-        // catalog proves the registration landed. Anything else leaves
-        // `synced` false and the seed pending.
+        // refresh() swallows its own failures: only the default model actually
+        // sitting in the catalog proves the registration landed. Anything else
+        // leaves `synced` false and the next Running retries.
         if (Graph.catalog.model(ID, DEFAULT_MODEL) == null) return
-        val prefs = Graph.prefs
-        if (prefs.deepSeedPending && !prefs.deepSeedDone) {
-            // finish() order: the provider is visible first, the prefs are
-            // written last, so Catalog.ensureSelection can no longer replace
-            // the default with a higher-ranked fallback
-            prefs.providerId = ID
-            prefs.modelId = DEFAULT_MODEL
-            prefs.variant = ""
-            prefs.deepSeedDone = true
-            prefs.deepSeedPending = false
-        }
         Vault.save()
         synced = true
+        // warm the bridge only when a Deep model is already the pick, so the
+        // first send does not also pay the one-time Node.js install
+        if (Graph.prefs.providerId == ID) Graph.runtime.startDeep()
     }
 
     // ---------- Deep memory summary (send-time payload, never stored) ----------
@@ -230,8 +227,8 @@ object DeepModels {
     /** Providers screen disconnect: drop the provider via the disabled list (deep merge never removes keys), with the full reload pattern. */
     suspend fun disable() {
         Graph.prefs.deepDisabled = true
+        Graph.runtime.stopDeep()
         runCatching { apply(false) }
-        runCatching { Graph.api.disposeAll() }
         runCatching { Graph.catalog.refresh() }
         Vault.save()
         synced = false

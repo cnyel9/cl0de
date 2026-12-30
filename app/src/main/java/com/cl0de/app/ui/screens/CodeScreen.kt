@@ -1,5 +1,8 @@
 package com.cl0de.app.ui.screens
 
+import androidx.compose.animation.core.tween
+import com.cl0de.app.ui.theme.Mo
+
 import com.cl0de.app.ui.theme.kimiLike
 import com.cl0de.app.ui.theme.screenBackdrop
 import androidx.compose.foundation.background
@@ -42,8 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SAcct
 import com.cl0de.app.api.Session
 import com.cl0de.app.data.Device
 import com.cl0de.app.ui.Nav
@@ -106,54 +107,68 @@ fun CodeScreen(nav: Nav, onMenu: () -> Unit) {
 
     Box(Modifier.fillMaxSize().screenBackdrop("CodeScreen1")) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(if (Oc.look.id.kimiLike) SAcct.remoteDevices else SAcct.codeTab, left = { IconBtn(Ic.Menu, onMenu) }, right = { IconBtn(Ic.Clock2, { nav.push(Route.Recents) }) })
-            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item { Txt(SAcct.devices, Modifier.padding(start = 8.dp, top = 8.dp), size = 16.sp, color = c.textDim) }
+            TopBar("Remote devices", left = { com.cl0de.app.ui.components.MenuBtn(onMenu) }, right = { IconBtn(Ic.Clock2, { nav.push(Route.Recents) }) })
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // the devices as one quiet group, like settings: which one this screen works with, and whether it answers
+                item { Txt("Devices", Modifier.padding(start = 8.dp, top = 8.dp), size = 14.sp, color = c.textDim) }
                 item {
-                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DeviceChip(SAcct.thisPhone, connected && activeId.isEmpty(), activeId.isEmpty(), Ic.Phone, { Graph.devices.select("") }, {})
+                    com.cl0de.app.ui.components.SettingsGroup {
+                        DeviceRow("This phone", com.cl0de.app.data.I18n.t("Local server"), connected && activeId.isEmpty(), activeId.isEmpty(), Ic.Phone, { Graph.devices.select("") }, {})
                         devices.forEach { d ->
-                            DeviceChip(d.name, connected && activeId == d.id, activeId == d.id, Ic.Laptop, { switchTo(d) }, { deviceMenu = d }, connecting == d.id)
+                            DeviceRow(d.name, d.url.removePrefix("http://").removePrefix("https://"), connected && activeId == d.id, activeId == d.id, Ic.Laptop, { switchTo(d) }, { deviceMenu = d }, connecting == d.id)
                         }
                         Row(
-                            Modifier.clip(CircleShape).border(1.dp, c.border, CircleShape).tap(onClick = { addDevice = true }).height(52.dp).padding(horizontal = 20.dp),
+                            Modifier.fillMaxWidth().background(c.surface).tap(scale = 1f) { addDevice = true }.padding(horizontal = 18.dp, vertical = 15.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                        ) { Ico(Ic.Plus, size = 22.dp); Spacer(Modifier.width(10.dp)); Txt(SAcct.addDevice, size = 18.sp) }
+                        ) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).border(1.dp, c.border, CircleShape), contentAlignment = Alignment.Center) { Ico(Ic.Plus, tint = c.textDim, size = 18.dp) }
+                            Spacer(Modifier.width(14.dp))
+                            Txt("Add a computer", size = 16.sp, color = c.textDim)
+                        }
                     }
                 }
                 item {
                     Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Txt(SAcct.sessions, Modifier.weight(1f), size = 16.sp, color = c.textDim)
+                        Txt("Sessions", Modifier.weight(1f), size = 14.sp, color = c.textDim)
                         Box {
                             Row(Modifier.clip(CircleShape).clickable { filterMenu = true }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Txt(mapOf("all" to S.all, "pinned" to SAcct.pinned, "working" to SAcct.working, "input" to SAcct.needsInput)[filter]!!, size = 16.sp, color = c.textDim)
+                                Txt(mapOf("all" to "All", "pinned" to "Pinned", "working" to "Working", "input" to "Needs input")[filter]!!, size = 16.sp, color = c.textDim)
                                 Spacer(Modifier.width(4.dp)); Ico(Ic.ChevronDown, tint = c.textDim, size = 18.dp)
                             }
-                            DropdownMenu(filterMenu, { filterMenu = false }, containerColor = c.surface) {
-                                listOf("all" to S.all, "pinned" to SAcct.pinned, "working" to SAcct.working, "input" to SAcct.needsInput).forEach { (k, l) ->
-                                    DropdownMenuItem(text = { Txt(l, size = 17.sp, color = if (filter == k) c.link else c.text) }, onClick = { filter = k; filterMenu = false })
-                                }
-                            }
+                            if (filterMenu) com.cl0de.app.ui.components.FloatMenu({ filterMenu = false },
+                                listOf("all" to "All", "pinned" to "Pinned", "working" to "Working", "input" to "Needs input").map { (k, l) ->
+                                    com.cl0de.app.ui.components.FloatItem(l, selected = filter == k) { filter = k }
+                                })
                         }
                     }
                 }
                 if (list.isEmpty()) item {
                     Txt(
-                        if (!connected && remote != null) SAcct.cantReachDevice(remote.name) else SAcct.noCodeSessionsYet,
+                        if (!connected && remote != null) "Can't reach ${remote.name}. Check that it is on and that opencode serve is running." else "No code sessions yet. Chats are in the menu; pick a project to start coding.",
                         Modifier.padding(horizontal = 8.dp, vertical = 24.dp), size = 16.sp, color = c.textDim,
                     )
                 }
-                items(list, key = { it.id }) { s -> SessionCard(s, statuses[s.id], needInput, questions.firstOrNull { it.sessionID == s.id }?.let { q -> q.questions.firstOrNull()?.question }, remote, connected, nav) }
+                items(list, key = { it.id }) { s -> Box(Modifier.animateItem(fadeInSpec = tween(Mo.SMALL, easing = Mo.Out), placementSpec = tween(Mo.MEDIUM, easing = Mo.Out), fadeOutSpec = tween(Mo.TAP, easing = Mo.Out))) { SessionCard(s, statuses[s.id], needInput, questions.firstOrNull { it.sessionID == s.id }?.let { q -> q.questions.firstOrNull()?.question }, remote, connected, nav) }}
             }
         }
-        Pill(SAcct.newSession, { nav.push(Route.NewCode) }, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 24.dp).androidNavPad(), icon = Ic.Plus)
+        Pill("New session", { nav.push(Route.NewCode) }, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 24.dp).androidNavPad(), icon = Ic.Plus)
     }
     if (addDevice) AddDeviceSheet { addDevice = false }
     deviceMenu?.let { d ->
         OcSheet({ deviceMenu = null }, d.name) {
             Column(Modifier.padding(bottom = 16.dp)) {
                 Txt(d.url, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), size = 15.sp, color = c.textDim)
-                com.cl0de.app.ui.components.ChoiceRow(SAcct.removeDevice, false, { Graph.devices.remove(d.id); deviceMenu = null }, icon = Ic.Trash)
+                val sync = com.cl0de.app.data.Sync
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                com.cl0de.app.ui.components.SettingsRow("Sync at home", subtitle = "Chats and memory go both ways when the phone is on the same network", icon = Ic.Refresh, trailing = {
+                    com.cl0de.app.ui.components.OcSwitch(Graph.prefs.syncHome) { Graph.prefs.syncHome = it }
+                })
+                com.cl0de.app.ui.components.SettingsRow(
+                    "Sync now",
+                    subtitle = if (sync.running) "Syncing…" else sync.status.ifBlank { if (Graph.prefs.syncLast > 0) "Last time ${shortAgo(Graph.prefs.syncLast)} ago" else "Needs Remote Control on the computer" },
+                    icon = Ic.Laptop, onClick = { scope.launch { sync.syncAll(manual = true) } },
+                )
+                com.cl0de.app.ui.components.ChoiceRow("Remove device", false, { Graph.devices.remove(d.id); deviceMenu = null }, icon = Ic.Trash)
             }
         }
     }
@@ -161,21 +176,27 @@ fun CodeScreen(nav: Nav, onMenu: () -> Unit) {
 
 private fun Modifier.androidNavPad(): Modifier = this.then(Modifier.padding(bottom = 0.dp))
 
+/** A device in the group: its mark, name and address, and a dot that is filled while it answers. */
 @Composable
-private fun DeviceChip(name: String, online: Boolean, active: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, onLong: () -> Unit, busy: Boolean = false) {
+private fun DeviceRow(name: String, sub: String, online: Boolean, active: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, onLong: () -> Unit, busy: Boolean = false) {
     val c = Oc.c
+    val bg by androidx.compose.animation.animateColorAsState(if (active) c.text.copy(alpha = 0.05f) else androidx.compose.ui.graphics.Color.Transparent, tween(Mo.SMALL, easing = Mo.Out), label = "device")
     Row(
-        Modifier.clip(CircleShape).background(if (active) c.surfaceHigh else androidx.compose.ui.graphics.Color.Transparent)
-            .border(1.dp, if (active) c.text.copy(alpha = .5f) else c.border, CircleShape)
-            .tap(onLongClick = onLong, onClick = onClick).height(52.dp).padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().background(c.surface).background(bg).tap(scale = 1f, onLongClick = onLong, onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ico(icon, tint = if (active) c.text else c.textDim, size = 22.dp); Spacer(Modifier.width(10.dp))
-        Txt(name, size = 18.sp, maxLines = 1)
-        if (busy) { Spacer(Modifier.width(10.dp)); com.cl0de.app.ui.components.Spinner(14.dp, stroke = 2.dp) }
-        else if (active) {
-            Spacer(Modifier.width(10.dp)); Box(Modifier.size(8.dp).clip(CircleShape).background(if (online) c.ok else c.danger))
-            if (!online) { Spacer(Modifier.width(6.dp)); Txt("Offline", size = 14.sp, color = c.danger) }
+        Box(Modifier.size(36.dp).clip(CircleShape).background(c.text.copy(alpha = if (active) 0.1f else 0.05f)), contentAlignment = Alignment.Center) {
+            Ico(icon, tint = if (active) c.text else c.textDim, size = 18.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(name, size = 16.sp, maxLines = 1, weight = if (active) androidx.compose.ui.text.font.FontWeight.Medium else null)
+            Txt(if (active && !online && !busy) com.cl0de.app.data.I18n.t("Offline") + ", " + sub else sub, size = 13.sp, color = c.textDim, maxLines = 1, raw = true)
+        }
+        when {
+            busy -> com.cl0de.app.ui.components.Spinner(14.dp, stroke = 2.dp)
+            // filled ink: in use and answering; a ring: in use but not answering
+            active -> Box(Modifier.size(9.dp).clip(CircleShape).then(if (online) Modifier.background(c.text) else Modifier.border(1.5.dp, c.textDim, CircleShape)))
         }
     }
 }
@@ -184,39 +205,32 @@ private fun DeviceChip(name: String, online: Boolean, active: Boolean, icon: and
 private fun SessionCard(s: Session, status: String?, needInput: Set<String>, question: String?, remote: Device?, connected: Boolean, nav: Nav) {
     val c = Oc.c
     var actions by remember { mutableStateOf(false) }
-    if (actions) SessionActionsSheet(s) { actions = false }
     val dir = s.directory.trimEnd('/').substringAfterLast('/').ifBlank { "/" }
+    val shape = Oc.round(18.dp)
     Column(
-        Modifier.fillMaxWidth().clip(Oc.round(30.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .22f)).border(1.dp, c.border.copy(alpha = .6f), Oc.round(30.dp))
-            .tap(scale = 0.985f, onLongClick = { actions = true }) { nav.openChat(s.id) }.padding(16.dp),
+        Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.border, shape)
+            .tap(scale = 0.985f, onLongClick = { actions = true }) { nav.openChat(s.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
+        SessionActionsMenu(s, actions) { actions = false }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(Oc.round(16.dp)).background(c.surface), contentAlignment = Alignment.Center) {
-                if (status != null) Spinner(22.dp) else Ico(Ic.Code, tint = c.textDim, size = 24.dp)
-            }
-            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
+                Txt(s.displayTitle, size = 16.sp, maxLines = 1)
+                Spacer(Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(s.displayTitle, Modifier.weight(1f), size = 19.sp, maxLines = 1)
-                    Spacer(Modifier.width(8.dp))
-                    Txt(shortAgo(s.time.updated), size = 15.sp, color = c.textDim)
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (remote != null) {
-                        Ico(Ic.Laptop, tint = if (connected) c.ok else c.textDim, size = 20.dp); Spacer(Modifier.width(8.dp))
-                        Txt(if (connected) SAcct.connected else SAcct.disconnected, size = 16.sp, color = if (connected) c.ok else c.textDim)
-                        Txt(SAcct.remoteControlSuffix, size = 16.sp, color = c.textDim)
-                    } else {
-                        Ico(Ic.Folder, tint = c.textDim, size = 20.dp); Spacer(Modifier.width(8.dp))
-                        Txt(dir, size = 16.sp, color = c.textDim, maxLines = 1)
-                    }
+                    Ico(if (remote != null) Ic.Laptop else Ic.Folder, tint = c.textDim, size = 14.dp); Spacer(Modifier.width(6.dp))
+                    Txt(
+                        (if (remote != null) remote.name + (if (connected) "" else ", " + com.cl0de.app.data.I18n.t("offline")) else dir) + ", " + shortAgo(s.time.updated),
+                        size = 13.sp, color = c.textDim, maxLines = 1, raw = true,
+                    )
                 }
             }
+            if (status != null) { Spacer(Modifier.width(10.dp)); Spinner(16.dp) }
         }
         if (s.id in needInput) {
-            Box(Modifier.padding(top = 14.dp).fillMaxWidth().clip(Oc.round(16.dp)).background(c.surface).padding(16.dp)) {
-                Txt(question ?: SAcct.waitingForPermission, size = 16.sp, maxLines = 3, lineHeight = 22.sp)
+            Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(Oc.round(12.dp)).background(c.text.copy(alpha = 0.05f)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.padding(top = 6.dp).size(6.dp).clip(CircleShape).background(c.text))
+                Spacer(Modifier.width(10.dp))
+                Txt(question ?: "Waiting for your permission", size = 14.sp, maxLines = 3, lineHeight = 20.sp)
             }
         }
     }
@@ -225,13 +239,14 @@ private fun SessionCard(s: Session, status: String?, needInput: Set<String>, que
 fun shortAgo(ms: Long): String {
     if (ms <= 0) return ""
     val d = (System.currentTimeMillis() - ms) / 1000
+    val lang = com.cl0de.app.data.I18n.lang.let { if (it == "system") java.util.Locale.getDefault() else java.util.Locale(it) }
     return when {
-        d < 60 -> SAcct.shortNow
+        d < 60 -> "now"
         d < 3600 -> "${d / 60}m"
         d < 86400 -> "${d / 3600}h"
         d < 30 * 86400 -> "${d / 86400}d"
-        else -> java.text.SimpleDateFormat("d MMM", java.util.Locale.ENGLISH).format(java.util.Date(ms))
-    }
+        else -> return java.text.SimpleDateFormat("d MMM", lang).format(java.util.Date(ms))
+    }.let { com.cl0de.app.data.I18n.t(it) }
 }
 
 @Composable
@@ -243,9 +258,9 @@ private fun AddDeviceSheet(onDismiss: () -> Unit) {
     var pass by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    OcSheet(onDismiss, SAcct.addDevice, skipHalf = false) {
+    OcSheet(onDismiss, "Add device", skipHalf = false) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Txt(SAcct.controlOpenCodeComputer, size = 16.sp, color = c.textDim, lineHeight = 22.sp)
+            Txt("Control OpenCode that runs on your computer. On it, run this to start OpenCode and show a QR code:", size = 16.sp, color = c.textDim, lineHeight = 22.sp)
             Txt(QR_COMMAND, Modifier.clip(Oc.round(14.dp)).background(c.codeBg).padding(12.dp), size = 13.sp, family = Oc.mono)
             // QR scanner from Play services; without it the code can be opened with the phone's camera
             val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -254,28 +269,31 @@ private fun AddDeviceSheet(onDismiss: () -> Unit) {
                     error = null
                     val opts = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
                         .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE).build()
-                    com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(ctx, opts).startScan()
-                        .addOnSuccessListener { b ->
-                            if (com.cl0de.app.data.ConnectLink.offer(b.rawValue.orEmpty())) onDismiss()
-                            else error = SAcct.notCl0deCode
-                        }
-                        .addOnFailureListener { error = SAcct.scannerNotAvailable }
+                    // a broken scanner must not take the app down: say so and leave the camera-app route
+                    runCatching {
+                        com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(ctx, opts).startScan()
+                            .addOnSuccessListener { b ->
+                                if (com.cl0de.app.data.ConnectLink.offer(b.rawValue.orEmpty())) onDismiss()
+                                else error = "That's not a Cl0de connection code"
+                            }
+                            .addOnFailureListener { error = "The scanner isn't available. Point your camera app at the code instead." }
+                    }.onFailure { error = "The scanner isn't available. Point your camera app at the code instead." }
                 }.padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Ico(Ic.Camera, tint = c.bg, size = 20.dp); Spacer(Modifier.width(10.dp))
-                    Txt(SAcct.scanQrCode, size = 16.sp, color = c.bg)
+                    Txt("Scan QR code", size = 16.sp, color = c.bg)
                 }
             }
-            Txt(SAcct.orEnterByHand, size = 14.sp, color = c.textDim, modifier = Modifier.padding(top = 6.dp))
-            OcTextField(name, { name = it }, placeholder = SAcct.nameExampleLaptop)
-            OcTextField(url, { url = it }, placeholder = SAcct.addressExample)
-            OcTextField(pass, { pass = it }, placeholder = SAcct.serverPassword, password = true)
+            Txt("Or enter it by hand:", size = 14.sp, color = c.textDim, modifier = Modifier.padding(top = 6.dp))
+            OcTextField(name, { name = it }, placeholder = "Name (e.g. Laptop)")
+            OcTextField(url, { url = it }, placeholder = "Address, e.g. 192.168.0.5:4096")
+            OcTextField(pass, { pass = it }, placeholder = "Server password", password = true)
             error?.let { Txt(it, size = 15.sp, color = c.danger) }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                if (busy) Spinner(28.dp) else SmallButton(SAcct.connect, {
-                    if (url.isBlank()) { error = SAcct.enterAddress; return@SmallButton }
+                if (busy) Spinner(28.dp) else SmallButton("Connect", {
+                    if (url.isBlank()) { error = "Enter the address"; return@SmallButton }
                     busy = true; error = null
                     val full = com.cl0de.app.data.Devices.normalize(url)
                     scope.launch {
@@ -285,7 +303,7 @@ private fun AddDeviceSheet(onDismiss: () -> Unit) {
                             Graph.devices.select(d.id)
                             onDismiss()
                         } catch (e: Exception) {
-                            error = e.message?.takeIf { it.isNotBlank() } ?: SAcct.cantReachServer
+                            error = e.message?.takeIf { it.isNotBlank() } ?: "Can't reach the server"
                         } finally { busy = false }
                     }
                 }, filled = true)
@@ -295,4 +313,4 @@ private fun AddDeviceSheet(onDismiss: () -> Unit) {
 }
 
 /** Command for the computer: starts OpenCode with a password and shows a QR code for the phone. */
-private const val QR_COMMAND = "curl -fsSL https://raw.githubusercontent.com/cnyel9/cl0de/main/tools/connect-qr.sh | sh"
+private const val QR_COMMAND = "curl -fsSL https://raw.githubusercontent.com/cnyel9/cl0de/main/tools/connect-qr.sh | sh" // i18n-ignore

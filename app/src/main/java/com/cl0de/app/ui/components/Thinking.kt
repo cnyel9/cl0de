@@ -36,7 +36,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cl0de.app.data.SChat
 import com.cl0de.app.ui.theme.Oc
 import kotlin.math.PI
 import kotlin.math.sin
@@ -45,20 +44,6 @@ import kotlin.math.sin
 enum class Work(val label: String) {
     Think("Thinking"), Read("Reading files"), Write("Writing"), Edit("Editing code"),
     Run("Running a command"), Search("Searching"), Web("Browsing the web"), Plan("Planning"), Wait("Waiting for the provider"), Other("Working"),
-}
-
-/** The work label in the app language ([label] stays the English key). */
-internal fun Work.displayLabel(): String = when (this) {
-    Work.Think -> SChat.workThinking
-    Work.Read -> SChat.workReadingFiles
-    Work.Write -> SChat.workWriting
-    Work.Edit -> SChat.workEditingCode
-    Work.Run -> SChat.workRunningCommand
-    Work.Search -> SChat.workSearching
-    Work.Web -> SChat.workBrowsingWeb
-    Work.Plan -> SChat.workPlanning
-    Work.Wait -> SChat.workWaitingProvider
-    Work.Other -> SChat.workWorking
 }
 
 /**
@@ -72,7 +57,7 @@ fun ThinkingIndicator(work: Work, modifier: Modifier = Modifier) {
         WorkGlyph(work, 22.dp)
         Spacer(Modifier.width(10.dp))
         AnimatedContent(
-            work.displayLabel(), label = "thinking-label",
+            work.label, label = "thinking-label",
             transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 2 }) togetherWith (fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 2 }) },
         ) { text -> ShimmerText(text) }
     }
@@ -110,6 +95,7 @@ private fun P3.rot(ay: Float, ax: Float): P3 {
 
 @Composable
 private fun phase(ms: Int, label: String): Float {
+    if (!com.cl0de.app.ui.theme.rememberMotionEnabled()) return 0.25f
     val t = rememberInfiniteTransition(label = label)
     val ph by t.animateFloat(0f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing)), label = label)
     return ph
@@ -340,7 +326,7 @@ private fun ShimmerText(text: String) {
     val x by t.animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "x")
     val w = 260f
     Text(
-        text,
+        com.cl0de.app.data.I18n.t(text),
         style = TextStyle(
             // like in Claude: the work label is serif (in their own editions, their font)
             fontSize = 15.sp, fontFamily = Oc.reply,

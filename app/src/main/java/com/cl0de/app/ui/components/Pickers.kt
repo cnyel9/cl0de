@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.cl0de.app.data.SChat
 import com.cl0de.app.ui.theme.Ic
 import com.cl0de.app.ui.theme.Oc
 
@@ -45,6 +44,7 @@ fun PickerFrame(
     skipHalf: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (Oc.look.id == "cloud") { FloatSheet(onDismiss, title, onBack, content); return }
     if (Oc.claudeLike) { OcSheet(onDismiss = onDismiss, title = title, onBack = onBack, skipHalf = skipHalf, content = content); return }
     val c = Oc.c
     val terminal = Oc.terminal
@@ -60,7 +60,7 @@ fun PickerFrame(
                     Spacer(Modifier.width(4.dp))
                 }
                 Txt(title, Modifier.weight(1f), size = if (terminal) 15.sp else 16.sp, weight = FontWeight.Medium, color = if (terminal) c.text else c.text)
-                if (terminal) Txt(if (onBack != null) SChat.escBack else "esc", Modifier.clip(Oc.round(0.dp)).clickable { (onBack ?: onDismiss)() }.padding(horizontal = 12.dp, vertical = 10.dp), size = 13.sp, color = c.textDim)
+                if (terminal) Txt(if (onBack != null) "esc back" else "esc", Modifier.clip(Oc.round(0.dp)).clickable { (onBack ?: onDismiss)() }.padding(horizontal = 12.dp, vertical = 10.dp), size = 13.sp, color = c.textDim)
             }
             content()
         }
@@ -113,9 +113,11 @@ fun PickRow(
     trailing: String? = null,
     badge: String? = null,
     chevron: Boolean = false,
-    compact: Boolean = false,
+    /** A long press: in the model menu it hides that model. */
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = Oc.c
+    Box(Modifier.longPressOver(onLongClick)) {
     when {
         Oc.terminal -> Row(
             Modifier.fillMaxWidth().then(if (selected) Modifier.background(c.accent) else Modifier).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -153,12 +155,47 @@ fun PickRow(
         else -> {
             if (trailing != null || chevron) {
                 SettingsGroupRow(label, subtitle ?: trailing, icon, chevron, onClick)
-            } else ChoiceRow(label, selected, onClick, icon = icon, subtitle = subtitle, badge = badge, compact = compact)
+            } else ChoiceRow(label, selected, onClick, icon = icon, subtitle = subtitle, badge = badge)
         }
+    }
     }
 }
 
 @Composable
 private fun SettingsGroupRow(label: String, subtitle: String?, icon: ImageVector?, chevron: Boolean, onClick: () -> Unit) {
     SettingsRow(label, subtitle = subtitle, icon = icon, chevron = chevron, onClick = onClick)
+}
+
+/**
+ * A provider's header in a model list with a quiet "Hide" at the end: people asked to drop the providers
+ * they never use from the top of the menu. The one in use can't be hidden.
+ */
+@Composable
+fun ProviderHeader(id: String, name: String, modifier: Modifier = Modifier) {
+    val c = Oc.c
+    val canHide = id != com.cl0de.app.Graph.prefs.providerId
+    Row(modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { PickHeader(name) }
+        if (canHide) Txt("Hide", Modifier.clip(Oc.pill).tap(scale = 1f) { com.cl0de.app.Graph.prefs.hideProvider(id, true) }.padding(horizontal = 10.dp, vertical = 6.dp), size = 13.sp, color = c.textDim)
+    }
+}
+
+/** Under a model list: how many providers are hidden, a tap brings them all back. */
+@Composable
+fun HiddenProvidersRow() {
+    val c = Oc.c
+    val prefs = com.cl0de.app.Graph.prefs
+    val n = prefs.hiddenProviders.split(',').count { it.isNotBlank() }
+    val models = prefs.hiddenModels.split(',').count { it.isNotBlank() }
+    if (n > 0) Txt(
+        "Show hidden providers ($n)",
+        Modifier.padding(horizontal = 16.dp, vertical = 10.dp).clip(Oc.pill).tap(scale = 1f) { prefs.hiddenProviders = "" }.padding(horizontal = 8.dp, vertical = 8.dp),
+        size = 14.sp, color = c.link,
+    )
+    // a long press on a model hides it; this brings them all back
+    if (models > 0) Txt(
+        "Show hidden models ($models)",
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(Oc.pill).tap(scale = 1f) { prefs.hiddenModels = "" }.padding(horizontal = 8.dp, vertical = 8.dp),
+        size = 14.sp, color = c.link,
+    )
 }

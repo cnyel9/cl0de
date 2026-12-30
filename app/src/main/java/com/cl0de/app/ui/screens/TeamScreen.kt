@@ -1,5 +1,13 @@
 package com.cl0de.app.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
+import com.cl0de.app.ui.components.tap
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,8 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
 import com.cl0de.app.data.Team
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SMisc
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.components.IconBtn
 import com.cl0de.app.ui.components.OcDialog
@@ -39,12 +45,19 @@ import com.cl0de.app.ui.components.SectionLabel
 import com.cl0de.app.ui.components.Segmented
 import com.cl0de.app.ui.components.SettingsGroup
 import com.cl0de.app.ui.components.SettingsRow
+import com.cl0de.app.ui.components.OcSwitch
 import com.cl0de.app.ui.components.TopBar
 import com.cl0de.app.ui.components.Txt
 import com.cl0de.app.ui.theme.Ic
 import com.cl0de.app.ui.theme.Oc
 import com.cl0de.app.ui.theme.screenBackdrop
 import kotlinx.coroutines.launch
+
+/** Minutes one command may run; "0" is no limit of ours. */
+/** Who draws when the agent makes a picture. A key costs money, so it is chosen here by hand. */
+val PICTURES = listOf("free" to "Free", "google" to "Google", "openai" to "OpenAI", "openrouter" to "OpenRouter", "off" to "Off") // i18n-ignore
+
+val COMMAND_LIMITS = listOf("2" to "2 min", "10" to "10 min", "30" to "30 min", "0" to "No limit")
 
 /**
  * "Team": off, your own team (name, role and model for each) or automatic
@@ -54,70 +67,131 @@ import kotlinx.coroutines.launch
 fun TeamScreen(nav: Nav) {
     val c = Oc.c
     val prefs = Graph.prefs
+    Column(Modifier.fillMaxSize().screenBackdrop("Team")) {
+        TopBar("Orchestra", left = { IconBtn(Ic.Back, { nav.pop() }) })
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
+            TeamPanel(addNow = Team.addRequested.also { Team.addRequested = false })
+            SectionLabel("Working style")
+            SettingsGroup {
+                var brief by remember { mutableStateOf(prefs.brainStyle) }
+                SettingsRow("Brief, and checks every step", subtitle = "Shorter replies and fewer tokens; re-reads its edits and runs the checks before handing work back.", trailing = {
+                    OcSwitch(brief) { brief = it; prefs.brainStyle = it; com.cl0de.app.data.Brain.writeSettings() }
+                })
+            }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                var prune by remember { mutableStateOf(prefs.brainPrune) }
+                Txt("Long tool output is cut to its beginning and end; the whole text goes to a file it reads in parts.", Modifier.padding(start = 4.dp, bottom = 8.dp), size = 13.sp, color = c.textDim, lineHeight = 18.sp)
+                Segmented(listOf("0" to "Keep", "8000" to "8k", "12000" to "12k", "20000" to "20k"), prune, { prune = it; prefs.brainPrune = it; com.cl0de.app.data.Brain.writeSettings() })
+                var minutes by remember { mutableStateOf(prefs.commandMinutes) }
+                Txt("Time limit for one command. A command that hangs is stopped and the agent goes on.", Modifier.padding(start = 4.dp, top = 18.dp, bottom = 8.dp), size = 13.sp, color = c.textDim, lineHeight = 18.sp)
+                Segmented(COMMAND_LIMITS, minutes, { minutes = it; prefs.commandMinutes = it; com.cl0de.app.data.Brain.writeSettings() })
+            }
+            SectionLabel("Pictures")
+            var who by remember { mutableStateOf(prefs.pictures) }
+            // five names don't fit one line in other languages
+            SettingsGroup {
+                PICTURES.forEach { (id, name) ->
+                    SettingsRow(name, onClick = { who = id; prefs.pictures = id; com.cl0de.app.data.Brain.writeSettings() },
+                        trailing = if (who == id) ({ com.cl0de.app.ui.components.Ico(com.cl0de.app.ui.theme.Ic.Check, tint = c.text, size = 20.dp) }) else null)
+                }
+            }
+            Txt(
+                when (who) {
+                    "free" -> "Pollinations draws them, without an account and one at a time. It gets the description of the picture."
+                    "off" -> "The agent doesn't make pictures."
+                    else -> "Drawn with your key from Providers. Each picture costs money there."
+                },
+                Modifier.padding(horizontal = 20.dp).padding(top = 10.dp), size = 13.sp, color = c.textDim, lineHeight = 18.sp,
+            )
+        }
+    }
+}
+
+/**
+ * The orchestra: solo or together, the stage with its players, and each player as a card with its role and model,
+ * switched on or off right there. Used in the model picker (a page like More models) and on the Orchestra screen.
+ * [onAll] adds a row to the full screen.
+ */
+@Composable
+fun TeamPanel(addNow: Boolean = false, onAll: (() -> Unit)? = null, onCreated: (() -> Unit)? = null) {
+    val c = Oc.c
+    val prefs = Graph.prefs
     val scope = rememberCoroutineScope()
+    // the agent may have changed its helpers in the team file since
+    remember { Team.readFile(); 0 }
     var mode by remember { mutableStateOf(prefs.teamMode) }
     var members by remember { mutableStateOf(Team.members) }
     var pool by remember { mutableStateOf(Team.pool) }
     var max by remember { mutableStateOf(prefs.teamMax) }
-    var editing by remember { mutableStateOf<Int?>(null) }      // helper index; -1 means new
+    var freely by remember { mutableStateOf(prefs.teamFreely) }
+    var editing by remember { mutableStateOf<Int?>(if (addNow) -1 else null) }      // helper index; -1 means new
     var poolPicker by remember { mutableStateOf(false) }
     fun save() = scope.launch { Team.sync(force = true) }
+    fun play(m: String) { Team.play(m); mode = m; members = Team.members; save() }
+    val on = mode != "off"
 
-    Column(Modifier.fillMaxSize().screenBackdrop("Team")) {
-        TopBar(SMisc.team, left = { IconBtn(Ic.Back, { nav.pop() }) })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                Segmented(listOf("off" to S.off, "manual" to SMisc.myTeam, "auto" to SMisc.automatic), mode, {
-                    mode = it; prefs.teamMode = it; save()
-                })
-                Txt(
-                    when (mode) {
-                        "manual" -> SMisc.teamManualDesc
-                        "auto" -> SMisc.teamAutoDesc
-                        else -> SMisc.teamOffDesc
-                    },
-                    Modifier.padding(top = 10.dp, start = 4.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp,
-                )
-            }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        // before it was ever turned on the stage shows who would play
+        if (mode != "auto") com.cl0de.app.ui.components.OrchestraStage(members, on, { editing = it })
+        Segmented(listOf("off" to "Solo", "on" to "Orchestra"), if (on) "on" else "off", { play(if (it == "off") "off" else "manual") })
+        Txt(
             when (mode) {
-                "manual" -> {
-                    SectionLabel(SMisc.helpers)
-                    SettingsGroup {
-                        members.forEachIndexed { i, m ->
-                            SettingsRow(m.name, subtitle = m.role + " · " + modelName(m.provider, m.model), icon = Ic.Bot, chevron = true, onClick = { editing = i })
+                "manual" -> "Cl0de conducts: it splits a big task, the players work side by side, then the work is checked and put together. Small tasks it does alone."
+                "auto" -> "Cl0de conducts and picks a model for each part itself, a stronger one for the hard parts. Small tasks it does alone."
+                else -> "One agent does everything, step after step."
+            },
+            Modifier.padding(top = 10.dp, start = 4.dp, bottom = 6.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp,
+        )
+        androidx.compose.animation.AnimatedVisibility(mode == "manual") {
+            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                members.forEachIndexed { i, m ->
+                    androidx.compose.runtime.key(m.name) {
+                        val pop = remember { androidx.compose.animation.core.Animatable(if (Team.justAdded == m.name) 0f else 1f) }
+                        LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.tween(com.cl0de.app.ui.theme.Mo.MEDIUM, easing = com.cl0de.app.ui.theme.Mo.Out)) }
+                        Box(Modifier.graphicsLayer { scaleX = 0.6f + 0.4f * pop.value; scaleY = 0.6f + 0.4f * pop.value; alpha = pop.value.coerceIn(0f, 1f) }) {
+                            MemberCard(m, { editing = i }) { v -> members = members.map { if (it == m) it.copy(on = v) else it }; Team.members = members; save() }
                         }
-                        SettingsRow(SMisc.addHelper, icon = Ic.Plus, onClick = { editing = -1 })
                     }
-                    if (members.isEmpty()) Txt(
-                        SMisc.helpersExample,
-                        Modifier.padding(20.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp,
-                    )
                 }
-                "auto" -> {
-                    SectionLabel(SMisc.atMost)
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        Segmented(listOf("2" to "2", "3" to "3", "4" to "4", "5" to "5"), max, { max = it; prefs.teamMax = it })
-                    }
-                    SectionLabel(SMisc.helperModels)
-                    SettingsGroup {
-                        pool.forEach { ref ->
-                            val (p, m) = ref.split('/', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-                            SettingsRow(modelName(p, m), icon = Ic.Cpu, trailing = {
-                                IconBtn(Ic.Close, { pool = pool - ref; Team.pool = pool; save() }, tint = c.textDim, size = 38.dp, iconSize = 18.dp)
-                            })
-                        }
-                        SettingsRow(SMisc.addModel, icon = Ic.Plus, onClick = { poolPicker = true })
-                    }
-                    Txt(
-                        if (pool.isEmpty()) SMisc.poolEmpty else SMisc.poolMix,
-                        Modifier.padding(20.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp,
-                    )
-                }
+                AddCard("Add a player") { editing = -1 }
             }
-            if (mode != "off") Txt(
-                SMisc.helpersNote,
-                Modifier.padding(horizontal = 20.dp, vertical = 8.dp), size = 13.sp, color = c.textDim, lineHeight = 18.sp,
-            )
+        }
+        androidx.compose.animation.AnimatedVisibility(mode == "auto") {
+            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Txt("At most", Modifier.padding(start = 4.dp), size = 13.sp, color = c.textDim)
+                Segmented(listOf("1" to "1", "2" to "2", "3" to "3", "4" to "4", "5" to "5"), max, { max = it; prefs.teamMax = it })
+                Txt("Models it can pick", Modifier.padding(start = 4.dp, top = 6.dp), size = 13.sp, color = c.textDim)
+                pool.forEach { ref ->
+                    val (p, m) = ref.split('/', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                    var always by remember(ref) { mutableStateOf(ref in Team.always) }
+                    Card {
+                        Avatar(modelName(p, m))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Txt(modelName(p, m), size = 16.sp, maxLines = 1)
+                            Txt(com.cl0de.app.data.I18n.t(Team.cost(ref)) + com.cl0de.app.data.I18n.t(if (always || freely) ", starts without asking you" else ", asks you before it starts"), size = 13.sp, color = c.textDim, maxLines = 2)
+                        }
+                        if (!freely) OcSwitch(always) { always = it; Team.setAlways(ref, it); Graph.chats.forgetRules() }
+                        IconBtn(Ic.Close, { pool = pool - ref; Team.pool = pool; save() }, tint = c.textDim, size = 36.dp, iconSize = 17.dp)
+                    }
+                }
+                AddCard("Add a model") { poolPicker = true }
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(on) {
+            Column(Modifier.padding(top = 14.dp).clip(Oc.round(20.dp)).border(1.dp, c.border, Oc.round(20.dp))) {
+                SettingsRow("Pick models itself", subtitle = "Instead of your players: the conductor decides how many it needs and on which model", trailing = {
+                    OcSwitch(mode == "auto") { play(if (it) "auto" else "manual") }
+                })
+                SettingsRow("Start without asking", subtitle = "Players on another model begin at once. Paid models spend your money", trailing = {
+                    OcSwitch(freely) { freely = it; prefs.teamFreely = it; Graph.chats.forgetRules() }
+                })
+            }
+        }
+        if (onAll != null) {
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.foundation.layout.Box(Modifier.clip(Oc.round(20.dp)).background(c.surface).border(1.dp, c.border, Oc.round(20.dp))) {
+                SettingsRow("All orchestra settings", icon = Ic.Sliders, chevron = true, onClick = onAll)
+            }
         }
     }
 
@@ -125,7 +199,12 @@ fun TeamScreen(nav: Nav) {
         val old = members.getOrNull(i)
         MemberDialog(old, onDelete = if (old != null) ({ members = members - old; Team.members = members; save(); editing = null }) else null, onDismiss = { editing = null }) { m ->
             members = if (old == null) members + m else members.map { if (it == old) m else it }
-            Team.members = members; save(); editing = null
+            // adding someone means wanting a team: switch it on
+            Team.members = members
+            if (mode != "manual") { mode = "manual"; prefs.teamMode = "manual" }
+            save(); editing = null
+            // a new one: its card pops in here, and its cloud flies into the row above the input
+            if (old == null) { Team.justAdded = m.name; onCreated?.invoke() }
         }
     }
     if (poolPicker) ModelPicker({ poolPicker = false }) { p, m ->
@@ -135,27 +214,80 @@ fun TeamScreen(nav: Nav) {
     }
 }
 
-private fun modelName(p: String, m: String): String =
-    if (m.isBlank()) SMisc.chatModel else Graph.catalog.model(p, m)?.name?.ifBlank { null } ?: m
+@Composable
+private fun Card(onClick: (() -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val c = Oc.c
+    Row(
+        Modifier.fillMaxWidth().clip(Oc.round(20.dp)).background(c.surface).border(1.dp, c.border, Oc.round(20.dp))
+            .then(if (onClick != null) Modifier.tap(scale = 0.98f, onClick = onClick) else Modifier).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, content = content,
+    )
+}
+
+/** The helper's first letter in a circle, tinted by its name, so each one is easy to tell apart. */
+@Composable
+private fun Avatar(name: String, dim: Boolean = false) {
+    val hue = (name.hashCode() and 0xffff) % 360
+    val tint = androidx.compose.ui.graphics.Color.hsv(hue.toFloat(), 0.45f, 0.85f)
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tint.copy(alpha = if (dim) 0.12f else 0.22f)),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { Txt(name.trim().take(1).uppercase().ifBlank { "?" }, size = 17.sp, color = if (dim) Oc.c.textDim else tint, weight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+}
 
 @Composable
-private fun MemberDialog(old: Team.Member?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, onSave: (Team.Member) -> Unit) {
+private fun MemberCard(m: Team.Member, onEdit: () -> Unit, onToggle: (Boolean) -> Unit) {
+    val c = Oc.c
+    Card(onEdit) {
+        // its own little cloud, the same one that waits above the input
+        androidx.compose.foundation.layout.Box(Modifier.size(40.dp).graphicsLayer { alpha = if (m.on) 1f else 0.4f }, contentAlignment = androidx.compose.ui.Alignment.Center) {
+            com.cl0de.app.ui.components.HelperGlyph(if (m.on) "working" else "idle", 34.dp, Team.slug(m.name))
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Txt(m.name, size = 16.sp, maxLines = 1, color = if (m.on) c.text else c.textDim)
+            Txt(m.role, size = 13.sp, color = c.textDim, maxLines = 2, lineHeight = 17.sp)
+            Txt(com.cl0de.app.data.I18n.t(modelName(m.provider, m.model)) + if (m.edits) "" else ", " + com.cl0de.app.data.I18n.t("doesn't edit files"), size = 12.sp, color = c.accent.copy(alpha = if (m.on) 1f else 0.5f), maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+        }
+        OcSwitch(m.on, onToggle)
+    }
+}
+
+@Composable
+private fun AddCard(label: String, onClick: () -> Unit) {
+    val c = Oc.c
+    Row(
+        Modifier.fillMaxWidth().clip(Oc.round(20.dp)).border(1.dp, c.border, Oc.round(20.dp)).tap(scale = 0.98f, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        com.cl0de.app.ui.components.Ico(Ic.Plus, tint = c.accent, size = 20.dp)
+        Spacer(Modifier.size(10.dp))
+        Txt(label, size = 16.sp, color = c.accent)
+    }
+}
+
+private fun modelName(p: String, m: String): String =
+    if (m.isBlank()) "chat model" else Graph.catalog.model(p, m)?.name?.ifBlank { null } ?: m
+
+@Composable
+internal fun MemberDialog(old: Team.Member?, onDelete: (() -> Unit)?, onDismiss: () -> Unit, onSave: (Team.Member) -> Unit) {
     val c = Oc.c
     var name by remember { mutableStateOf(old?.name ?: "") }
     var role by remember { mutableStateOf(old?.role ?: "") }
     var provider by remember { mutableStateOf(old?.provider ?: "") }
     var model by remember { mutableStateOf(old?.model ?: "") }
+    var edits by remember { mutableStateOf(old?.edits ?: true) }
     var picking by remember { mutableStateOf(false) }
-    OcDialog(if (old == null) SMisc.newHelper else old.name, onDismiss, confirmText = S.save, onConfirm = {
-        if (name.isNotBlank() && role.isNotBlank()) onSave(Team.Member(name.trim(), role.trim(), provider, model))
+    OcDialog(if (old == null) "New player" else old.name, onDismiss, confirmText = if (old == null) "Create" else "Save", onConfirm = {
+        if (name.isNotBlank() && role.isNotBlank()) onSave(Team.Member(name.trim(), role.trim(), provider, model, old?.on ?: true, edits))
     }) {
-        Column {
-            OcTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = SMisc.nameExampleReviewer)
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            OcTextField(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "Name, e.g. Reviewer")
             Spacer(Modifier.height(10.dp))
-            OcTextField(role, { role = it }, Modifier.fillMaxWidth(), placeholder = SMisc.whatItDoes, singleLine = false, minLines = 2)
+            OcTextField(role, { role = it }, Modifier.fillMaxWidth(), placeholder = "What it does", singleLine = false, minLines = 2)
             Spacer(Modifier.height(6.dp))
-            SettingsRow(S.model, subtitle = modelName(provider, model), icon = Ic.Cpu, chevron = true, onClick = { picking = true })
-            if (onDelete != null) SettingsRow(S.remove, icon = Ic.Trash, titleColor = c.danger, onClick = onDelete)
+            SettingsRow("Model", subtitle = modelName(provider, model), icon = Ic.Cpu, chevron = true, onClick = { picking = true })
+            SettingsRow("Can edit files", trailing = { OcSwitch(edits) { edits = it } })
+            if (onDelete != null) SettingsRow("Remove", icon = Ic.Trash, titleColor = c.danger, onClick = onDelete)
         }
     }
     if (picking) ModelPicker({ picking = false }, allowChatModel = true) { p, m -> provider = p; model = m; picking = false }
@@ -163,13 +295,13 @@ private fun MemberDialog(old: Team.Member?, onDelete: (() -> Unit)?, onDismiss: 
 
 /** Pick a model from the connected providers; [allowChatModel] adds a "same as in chat" item. */
 @Composable
-private fun ModelPicker(onDismiss: () -> Unit, allowChatModel: Boolean = false, onPick: (String, String) -> Unit) {
+internal fun ModelPicker(onDismiss: () -> Unit, allowChatModel: Boolean = false, onPick: (String, String) -> Unit) {
     val providers by Graph.catalog.providers.collectAsState()
     var query by remember { mutableStateOf("") }
-    PickerFrame(SMisc.chooseModel, onDismiss, skipHalf = false) {
-        PickSearch(query, { query = it }, SMisc.searchModels)
+    PickerFrame("Choose a model", onDismiss, skipHalf = false) {
+        PickSearch(query, { query = it }, "Search models")
         LazyColumn(Modifier.heightIn(max = 520.dp).padding(bottom = 8.dp)) {
-            if (allowChatModel) item { PickRow(SMisc.sameAsChat, { onPick("", "") }) }
+            if (allowChatModel) item { PickRow("Same as the chat", { onPick("", "") }) }
             providers.forEach { p ->
                 val ms = p.models.values.filter { query.isBlank() || it.name.contains(query, true) || it.id.contains(query, true) }.sortedBy { it.name }
                 if (ms.isNotEmpty()) {

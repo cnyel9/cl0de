@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.cl0de.app.Graph
 import com.cl0de.app.MainActivity
 import com.cl0de.app.R
@@ -25,11 +27,16 @@ class ServerService : Service() {
     companion object {
         const val ACTION_START = "com.cl0de.app.START"
         const val ACTION_STOP = "com.cl0de.app.STOP"
+        /** "Keep CPU awake" changed while the server runs: take or let go of the wakelock now (issue #25). */
+        const val ACTION_WAKE = "com.cl0de.app.WAKE"
+        /** Whether the CPU wakelock is held right now, for the Server screen. */
+        var wakeHeld by androidx.compose.runtime.mutableStateOf(false)
+            private set
         private const val CHANNEL = "server"
         private const val ID = 1
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.e("Cl0de", "server service job failed", e) }) // i18n-ignore
     private var job: Job? = null
     private var wake: PowerManager.WakeLock? = null
 
@@ -43,16 +50,14 @@ class ServerService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (Graph.prefs.keepAwake && wake == null) {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ocmobile:server").apply { setReferenceCounted(false); acquire() }
-        }
+        applyWake()
+        if (intent?.action == ACTION_WAKE && job != null) return START_STICKY
         if (job == null) {
             job = scope.launch {
                 launch {
                     Graph.runtime.state.collect { s ->
                         val text = when (s) {
-                            is RuntimeState.Running -> "OpenCode ${s.version} · localhost:${Graph.prefs.serverPort}"
+                            is RuntimeState.Running -> "OpenCode ${s.version}, localhost:${Graph.prefs.serverPort}"
                             is RuntimeState.Crashed -> "Server crashed"
                             else -> "Starting server…"
                         }
@@ -66,20 +71,52 @@ class ServerService : Service() {
         return START_STICKY
     }
 
+    private var closing: Job? = null
+
+    /**
+     * Swiped away from the recent apps: the server used to stay until Force Stop and drain the battery (issue #56).
+     * What is running is finished first; twenty quiet seconds, since a cut-off task goes on by itself after a moment.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (!Graph.prefs.stopOnSwipe || closing?.isActive == true) return
+        closing = scope.launch {
+            var quiet = 0
+            while (quiet < 4) {
+                kotlinx.coroutines.delay(5_000)
+                if (Graph.chats.foreground || !Graph.prefs.stopOnSwipe) return@launch
+                quiet = if (Graph.runtime.needed()) 0 else quiet + 1
+            }
+            Graph.runtime.rest()
+        }
+    }
+
     override fun onDestroy() {
         Graph.runtime.requestStop()
         Graph.runtime.stopLlama()
         Graph.runtime.stopDeep()
-        Graph.runtime.stopMiMo()
         scope.cancel()
         wake?.let { if (it.isHeld) it.release() }
+        wake = null; wakeHeld = false
         super.onDestroy()
+    }
+
+    /** Holds the CPU wakelock exactly when "Keep CPU awake" is on; called on start and whenever the switch moves. */
+    private fun applyWake() {
+        if (Graph.prefs.keepAwake && wake == null) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ocmobile:server").apply { setReferenceCounted(false); acquire() }
+        } else if (!Graph.prefs.keepAwake) {
+            wake?.let { if (it.isHeld) it.release() }
+            wake = null
+        }
+        wakeHeld = wake?.isHeld == true
     }
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "OpenCode server", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, com.cl0de.app.data.I18n.t("OpenCode server"), NotificationManager.IMPORTANCE_LOW))
         }
     }
 
@@ -91,10 +128,10 @@ class ServerService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("OpenCode")
-            .setContentText(text)
+            .setContentText(com.cl0de.app.data.I18n.t(text))
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .addAction(Notification.Action.Builder(null, com.cl0de.app.data.I18n.t("Stop"), stop).build())
             .build()
     }
 }

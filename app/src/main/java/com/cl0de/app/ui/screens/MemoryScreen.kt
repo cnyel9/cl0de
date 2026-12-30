@@ -1,9 +1,11 @@
 package com.cl0de.app.ui.screens
 
+import kotlinx.coroutines.launch
 import com.cl0de.app.ui.theme.screenBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,10 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
 import com.cl0de.app.data.Memory
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SSet
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.components.Ico
+import com.cl0de.app.ui.components.Segmented
 import com.cl0de.app.ui.components.IconBtn
 import com.cl0de.app.ui.components.OcDialog
 import com.cl0de.app.ui.components.OcSheet
@@ -81,7 +82,7 @@ fun MemoryScreen(nav: Nav) {
     val ctx = LocalContext.current
     var rev by remember { mutableStateOf(0) }
     var enabled by remember { mutableStateOf(prefs.memoryEnabled) }
-    var auto by remember { mutableStateOf(prefs.memoryAuto) }
+    var mode by remember { mutableStateOf(prefs.memoryMode) }
     var topics by remember { mutableStateOf(prefs.memoryTopics.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()) }
     var note by remember { mutableStateOf("") }
     var custom by remember { mutableStateOf(prefs.memoryCustom) }
@@ -89,50 +90,85 @@ fun MemoryScreen(nav: Nav) {
     var open by remember { mutableStateOf<File?>(null) }
     var showPrompt by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    // the graph comes first; the shelves, settings and the rest are one tap away
+    var more by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<com.cl0de.app.ui.components.MemNode?>(null) }
     val shelves = remember(rev) { Memory.shelves() }
     val facts = remember(rev) { shelves.associateWith { Memory.facts(it) } }
     val total = facts.values.sumOf { it.size }
     val bytes = remember(rev) { shelves.sumOf { it.length() } + File(Memory.dir(), "MEMORY.md").length() }
     fun changed() { Memory.sync(); rev++ }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val importer = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val n = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Memory.importUris(ctx, uris) }.getOrDefault(-1) }
+            Graph.chats.toasts.tryEmit(if (n >= 0) "Imported $n notes into memory" else "Couldn't import")
+            rev++
+        }
+    }
 
     Column(Modifier.fillMaxSize().screenBackdrop("MemoryScreen1")) {
-        TopBar(SSet.memory, left = { IconBtn(Ic.Back, { nav.pop() }) }, right = {
-            IconBtn(Ic.Share, {
-                val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, Memory.exportText())
-                ctx.startActivity(android.content.Intent.createChooser(i, SSet.shareMemory).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            })
+        TopBar(if (more) "Memory settings" else "Memory", left = { IconBtn(Ic.Back, { if (more) more = false else nav.pop() }) }, right = {
+            // in: a memory export (Claude's zip) or .md notes; out: a zip in Download/OpenCode
+            IconBtn(Ic.FileUp, { importer.launch("*/*") })
+            IconBtn(Ic.Download, { scope.launch { runCatching { com.cl0de.app.ui.components.OutFiles.save(ctx, Memory.exportZip(ctx)) } } })
         })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(bottom = 32.dp)) {
+        if (!more) Box(Modifier.weight(1f).fillMaxWidth()) {
+            com.cl0de.app.ui.components.MemoryGraphView(
+                Memory.dir(), File(ctx.filesDir, "memory-graph-seen"), rev,
+                com.cl0de.app.ui.components.GraphColors(c.border, c.text, c.textDim, c.accent, c.text.copy(alpha = 0.75f), c.bg),
+                onSelect = { picked = it },
+            )
+            Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                picked?.let { n ->
+                    Column(Modifier.fillMaxWidth().clip(Oc.round(20.dp)).background(c.surface).border(1.dp, c.border, Oc.round(20.dp)).clickable { n.file?.takeIf { it.name != "MEMORY.md" }?.let { open = it } }.padding(16.dp)) {
+                        Txt(n.label, size = 15.sp, maxLines = 4)
+                        n.file?.takeIf { n.kind == 2 }?.let { Txt(it.nameWithoutExtension, size = 12.sp, color = c.textDim) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Txt(if (total == 0) "Nothing saved yet" else "$total facts on ${shelves.size} shelves", Modifier.weight(1f).align(Alignment.CenterVertically), size = 13.sp, color = c.textDim)
+                    Pill("More", { more = true }, filled = false)
+                }
+            }
+        } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding().padding(bottom = 32.dp)) {
             // Summary
             Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Oc.round(24.dp)).background(c.surface).border(1.dp, c.border, Oc.round(24.dp)).padding(20.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Txt("$total", size = 40.sp, family = Oc.heading, weight = FontWeight.SemiBold, lineHeight = 44.sp)
                     Spacer(Modifier.width(10.dp))
-                    Txt(if (total == 1) SSet.factWord else SSet.factsWord, Modifier.padding(bottom = 6.dp), size = 17.sp, color = c.textDim)
+                    Txt(if (total == 1) "fact" else "facts", Modifier.padding(bottom = 6.dp), size = 17.sp, color = c.textDim)
                     Spacer(Modifier.weight(1f))
-                    Txt("${shelves.size} ${if (shelves.size == 1) SSet.shelfWord else SSet.shelvesWord}", Modifier.padding(bottom = 6.dp), size = 15.sp, color = c.textDim)
+                    Txt("${shelves.size} ${if (shelves.size == 1) "shelf" else "shelves"}", Modifier.padding(bottom = 6.dp), size = 15.sp, color = c.textDim)
                 }
                 Spacer(Modifier.height(12.dp))
-                UsageBar((bytes / 24_000f).coerceIn(0f, 1f))
+                UsageBar((bytes / Memory.MAP_LIMIT.toFloat()).coerceIn(0f, 1f))
                 Spacer(Modifier.height(8.dp))
                 Txt(
-                    if (enabled) SSet.memoryLoadedNote(kb(bytes))
-                    else SSet.memoryIsOff,
+                    if (!enabled) "Memory is off: OpenCode neither reads nor saves it"
+                    else if (bytes > Memory.MAP_LIMIT) "${kb(bytes)}, too much for every chat: chats get a map of it, and OpenCode opens the shelves it needs"
+                    else "${kb(bytes)}, loaded into every chat, so OpenCode answers without opening files",
                     size = 13.sp, color = c.textDim, lineHeight = 18.sp,
                 )
             }
 
-            SectionLabel(SSet.behaviour)
+            SectionLabel("Behaviour")
             SettingsGroup {
-                SettingsRow(SSet.useMemory, subtitle = SSet.rememberAcrossChats, icon = Ic.Scroll, trailing = {
+                SettingsRow("Use memory", subtitle = "Remember you across chats", icon = Ic.Scroll, trailing = {
                     OcSwitch(enabled) { enabled = it; prefs.memoryEnabled = it; Memory.sync() }
                 })
-                SettingsRow(SSet.saveOnItsOwn, subtitle = if (auto) SSet.noticesLastingFacts else SSet.onlyWhenRemember, icon = Ic.Zap, trailing = {
-                    OcSwitch(auto) { auto = it; prefs.memoryAuto = it; Memory.sync() }
-                })
             }
+            SectionLabel("Saving")
+            Segmented(
+                listOf("ask" to "Ask", "auto" to "On its own", "off" to "When asked"), mode,
+                { mode = it; prefs.memorySave = it; Memory.sync() }, Modifier.padding(horizontal = 16.dp),
+            )
+            Txt(
+                when (mode) { "ask" -> "Offers what it heard about you as a card, you tap Remember"; "auto" -> "Notices lasting facts and saves them"; else -> "Only when you say \"remember…\"" },
+                size = 13.sp, color = c.textDim, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
 
-            SectionLabel(SSet.whatToRemember)
+            SectionLabel("What to remember")
             FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Memory.topics.forEach { (id, title, _) ->
                     val on = id in topics
@@ -152,13 +188,13 @@ fun MemoryScreen(nav: Nav) {
                 }
             }
             Txt(
-                if (topics.isEmpty()) SSet.nothingPicked else SSet.keepsOnlyShelves,
+                if (topics.isEmpty()) "Nothing picked: OpenCode files facts on any topic." else "OpenCode keeps only these shelves.",
                 Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), size = 13.sp, color = c.textDim,
             )
 
-            SectionLabel(SSet.shelvesLabel)
+            SectionLabel("Shelves")
             if (shelves.isEmpty()) {
-                Txt(SSet.nothingHereYetMemory, Modifier.padding(horizontal = 20.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp)
+                com.cl0de.app.ui.components.EmptyState(Ic.Sparkle, "Nothing remembered yet", "Say \"remember that…\" in a chat, or add a fact below. I'll ask before keeping anything.")
             } else Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 shelves.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -187,8 +223,8 @@ fun MemoryScreen(nav: Nav) {
 
             val notes = remember(rev) { Memory.projectNotes() }
             if (notes.isNotEmpty()) {
-                SectionLabel(SSet.projectNotesCount(notes.size))
-                Txt(SSet.projectNotesNote, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp), size = 13.sp, color = c.textDim, lineHeight = 18.sp)
+                SectionLabel("Project notes, ${notes.size}")
+                Txt("Not loaded into every chat: OpenCode opens a note when the project comes up.", Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp), size = 13.sp, color = c.textDim, lineHeight = 18.sp)
                 SettingsGroup {
                     notes.forEach { f ->
                         val first = runCatching { f.readLines().drop(1).firstOrNull { it.isNotBlank() } }.getOrNull().orEmpty()
@@ -197,31 +233,31 @@ fun MemoryScreen(nav: Nav) {
                 }
             }
 
-            SectionLabel(SSet.tellItSomething)
+            SectionLabel("Tell it something")
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OcTextField(note, { note = it }, placeholder = SSet.liveExamplePlaceholder, singleLine = false, minLines = 2)
-                Pill(SSet.addToMemory, { Memory.addNote(note); note = ""; changed() }, enabled = note.isNotBlank(), modifier = Modifier.fillMaxWidth())
-                Txt(SSet.goesToInbox, size = 13.sp, color = c.textDim)
+                OcTextField(note, { note = it }, placeholder = "I live in Kraków and work nights", singleLine = false, minLines = 2)
+                Pill("Add to memory", { Memory.addNote(note); note = ""; changed() }, enabled = note.isNotBlank(), modifier = Modifier.fillMaxWidth())
+                Txt("Goes to the inbox; OpenCode files it onto the right shelf in your next chat.", size = 13.sp, color = c.textDim)
             }
 
-            SectionLabel(SSet.yourRules)
+            SectionLabel("Your rules")
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OcTextField(custom, { custom = it; customSaved = false }, placeholder = SSet.memoryRulesPlaceholder, singleLine = false, minLines = 3)
+                OcTextField(custom, { custom = it; customSaved = false }, placeholder = "e.g. keep each shelf under 30 lines; never store addresses", singleLine = false, minLines = 3)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton(if (customSaved) SSet.saved else S.save, { prefs.memoryCustom = custom.trim(); Memory.sync(); customSaved = true }, filled = !customSaved)
-                    SmallButton(SSet.whatOpenCodeSees, { showPrompt = true })
+                    SmallButton(if (customSaved) "Saved" else "Save", { prefs.memoryCustom = custom.trim(); Memory.sync(); customSaved = true }, filled = !customSaved)
+                    SmallButton("What OpenCode sees", { showPrompt = true })
                 }
             }
 
             if (shelves.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
-                SettingsGroup { SettingsRow(SSet.clearAllMemory, icon = Ic.Trash, titleColor = c.danger, onClick = { confirmClear = true }) }
+                SettingsGroup { SettingsRow("Clear all memory", icon = Ic.Trash, titleColor = c.danger, onClick = { confirmClear = true }) }
             }
         }
     }
 
     open?.let { f -> ShelfSheet(f, onClose = { open = null }, onChanged = { changed() }) }
-    if (showPrompt) OcSheet({ showPrompt = false }, SSet.whatOpenCodeSees, skipHalf = false) {
+    if (showPrompt) OcSheet({ showPrompt = false }, "What OpenCode sees", skipHalf = false) {
         Txt(
             Memory.prompt() + "\n\n" + Memory.snapshot(),
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
@@ -229,11 +265,11 @@ fun MemoryScreen(nav: Nav) {
         )
     }
     if (confirmClear) {
-        OcDialog(SSet.clearAllMemoryQuestion, { confirmClear = false }, S.clear, {
+        OcDialog("Clear all memory?", { confirmClear = false }, "Clear", {
             (Memory.shelves() + Memory.projectNotes()).forEach { it.delete() }
             File(Memory.dir(), "MEMORY.md").writeText("# Memory index\n\nNothing saved yet.\n")
             confirmClear = false; changed()
-        }, danger = true) { Txt(SSet.allShelvesDeleted, size = 16.sp, color = c.textDim) }
+        }, danger = true) { Txt("All shelves are deleted. This cannot be undone.", size = 16.sp, color = c.textDim) }
     }
 }
 
@@ -251,12 +287,12 @@ private fun ShelfSheet(f: File, onClose: () -> Unit, onChanged: () -> Unit) {
             if (raw) {
                 OcTextField(text, { text = it }, singleLine = false, minLines = 8, mono = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    SmallButton(S.cancel, { raw = false })
+                    SmallButton("Cancel", { raw = false })
                     Spacer(Modifier.weight(1f))
-                    SmallButton(S.save, { f.writeText(text.trimEnd() + "\n"); raw = false; rev++; onChanged() }, filled = true)
+                    SmallButton("Save", { f.writeText(text.trimEnd() + "\n"); raw = false; rev++; onChanged() }, filled = true)
                 }
             } else {
-                if (list.isEmpty()) Txt(SSet.noFactsOnShelf, size = 15.sp, color = c.textDim)
+                if (list.isEmpty()) Txt("No facts on this shelf yet.", size = 15.sp, color = c.textDim)
                 list.forEach { fact ->
                     Row(
                         Modifier.fillMaxWidth().clip(Oc.round(16.dp)).background(c.surface).padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
@@ -269,12 +305,12 @@ private fun ShelfSheet(f: File, onClose: () -> Unit, onChanged: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                OcTextField(add, { add = it }, placeholder = SSet.addFactTo(pretty(f).lowercase()), singleLine = false)
+                OcTextField(add, { add = it }, placeholder = "Add a fact to ${com.cl0de.app.data.I18n.t(pretty(f)).lowercase()}", singleLine = false)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (f.name != "MEMORY.md") SmallButton(SSet.deleteShelf, { f.delete(); onChanged(); onClose() }, danger = true)
-                    SmallButton(SSet.editAsText, { raw = true })
+                    if (f.name != "MEMORY.md") SmallButton("Delete shelf", { f.delete(); onChanged(); onClose() }, danger = true)
+                    SmallButton("Edit as text", { raw = true })
                     Spacer(Modifier.weight(1f))
-                    SmallButton(S.add, { if (add.isNotBlank()) { Memory.addFact(f, add); add = ""; rev++; onChanged() } }, filled = add.isNotBlank())
+                    SmallButton("Add", { if (add.isNotBlank()) { Memory.addFact(f, add); add = ""; rev++; onChanged() } }, filled = add.isNotBlank())
                 }
             }
         }

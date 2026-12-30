@@ -1,5 +1,10 @@
 package com.cl0de.app.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import com.cl0de.app.ui.theme.Mo
+
+import com.cl0de.app.ui.components.bottomBarPadding
 import com.cl0de.app.ui.theme.kimiLike
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,8 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SChat
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.Route
 import com.cl0de.app.ui.components.ComposerHost
@@ -54,24 +57,53 @@ import com.cl0de.app.ui.components.IconBtn
 import com.cl0de.app.ui.components.Logo
 import com.cl0de.app.ui.components.TopBar
 import com.cl0de.app.ui.components.Txt
-import com.cl0de.app.ui.components.rememberComposerState
+import com.cl0de.app.ui.components.HomeInput
 import com.cl0de.app.ui.theme.Ic
 import com.cl0de.app.ui.theme.Oc
 import com.cl0de.app.ui.theme.lookBackdrop
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
+
+/**
+ * The home screen's top bar: the menu and the model pill on the left, usage and the anonymous chat on the right.
+ * The pill takes what the buttons leave and ends with "…" on a narrow phone.
+ */
+@Composable
+internal fun HomeTopBar(state: com.cl0de.app.ui.components.ComposerState, nav: Nav, ghost: Boolean, onMenu: () -> Unit, onGhost: () -> Unit) {
+    val c = Oc.c
+    TopBar(
+        left = { Row(verticalAlignment = Alignment.CenterVertically) { com.cl0de.app.ui.components.MenuBtn(onMenu); com.cl0de.app.ui.components.TopModelPill(state) } },
+        right = {
+            com.cl0de.app.ui.components.UsageRing(null, nav)
+            if (Oc.look.id == "cloud") com.cl0de.app.ui.components.GhostCloudButton(ghost, onGhost)
+            else IconBtn(Ic.Ghost, onGhost, tint = if (ghost) c.text else c.textDim)
+        },
+    )
+}
 
 @Composable
 fun HomeScreen(nav: Nav, onMenu: () -> Unit, code: Boolean = false) {
     val c = Oc.c
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state = rememberComposerState()
+    // what you were typing waits here while you look at another screen (it was gone after a trip to Settings)
+    val state = if (code) HomeInput.code else HomeInput.chat
     var sending by remember { mutableStateOf(false) }
     var voiceHome by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
     var ghost by remember { mutableStateOf(false) }
-    var shown by remember { mutableStateOf(false) }
+    // an anonymous chat's text is kept nowhere
+    val anonymous = remember { booleanArrayOf(false) }.also { it[0] = ghost }
+    androidx.compose.runtime.DisposableEffect(state) { state.restore(); onDispose { if (anonymous[0]) state.clear(); state.leave() } }
+    androidx.compose.runtime.LaunchedEffect(state) {
+        androidx.compose.runtime.snapshotFlow { state.text }.collectLatest { kotlinx.coroutines.delay(500); if (!anonymous[0]) state.keep() }
+    }
+    // coming back to home it's already there: no fading in again (that read as a dark blink after back)
+    val settled = com.cl0de.app.ui.components.LocalSettled.current
+    var shown by remember { mutableStateOf(settled) }
     androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
     val activeDevice by Graph.devices.activeId.collectAsState()
     val connected by Graph.events.connected.collectAsState()
@@ -105,46 +137,44 @@ fun HomeScreen(nav: Nav, onMenu: () -> Unit, code: Boolean = false) {
     Box(Modifier.fillMaxSize().lookBackdrop(home = true)) {
     Column(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.graphicsLayer { alpha = 1f - prog.value }) {
-            TopBar(
-                left = { Row(verticalAlignment = Alignment.CenterVertically) { IconBtn(Ic.Menu, onMenu, size = 40.dp); com.cl0de.app.ui.components.TopModelPill(state) } },
-                right = {
-                    com.cl0de.app.ui.components.UsageRing(null, nav)
-                    if (Oc.look.id == "cloud") com.cl0de.app.ui.components.GhostCloudButton(ghost) { ghost = !ghost }
-                    else IconBtn(Ic.Ghost, { ghost = !ghost }, tint = if (ghost) c.text else c.textDim, size = 40.dp)
-                    if (code) Row(
-                        Modifier.padding(end = 8.dp).clip(CircleShape).clickable { picker = true }.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Ico(Ic.Folder, size = 20.dp); Spacer(Modifier.width(8.dp)); Txt(dirName, size = 16.sp, maxLines = 1)
-                    }
-                },
-            )
+            HomeTopBar(state, nav, ghost, onMenu) { ghost = !ghost }
         }
         com.cl0de.app.ui.components.InterruptedBanner { nav.openChat(it) }
         com.cl0de.app.ui.components.AccessBanner()
-        Column(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = 1f - prog.value * 1.6f; translationY = -prog.value * 40f }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        // winter: snow falls behind the greeting and settles into a drift right over the input
+        var heroRect by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+        if (!ghost) com.cl0de.app.ui.components.SnowField(Modifier.matchParentSize().graphicsLayer { alpha = 1f - prog.value * 1.6f }) { heroRect }
+        // centered while it fits; on a short screen (large text, split screen, landscape) it scrolls instead of running under the top bar
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val fitH = maxHeight
+        Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).graphicsLayer { alpha = 1f - prog.value * 1.6f; translationY = -prog.value * 40f }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().heightIn(min = fitH), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             androidx.compose.animation.AnimatedContent(ghost, label = "home-mode", transitionSpec = { fadeIn() togetherWith fadeOut() }) { g ->
                 androidx.compose.animation.AnimatedVisibility(
-                    shown, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) +
-                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240)) { it / 8 },
+                    shown, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Mo.SCREEN, easing = Mo.Out)) +
+                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(Mo.SCREEN, easing = Mo.Out)) { it / 8 },
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.onGloballyPositioned { heroRect = it.boundsInRoot() }, horizontalAlignment = Alignment.CenterHorizontally) {
                         if (g) {
                             if (Oc.look.id == "cloud") {
                                 // anonymous chat: a ghost cloud, nothing is saved
                                 com.cl0de.app.ui.components.GhostCloud(112.dp, eyesLook = state.text.isNotEmpty())
                                 Spacer(Modifier.height(26.dp))
-                                Txt(SChat.anonymousChat, size = 24.sp, weight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                Txt("Anonymous chat", size = 24.sp, weight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                                 Spacer(Modifier.height(10.dp))
-                                Txt(SChat.anonymousDesc, Modifier.padding(horizontal = 40.dp), size = 16.sp, color = c.textDim, align = TextAlign.Center, lineHeight = 23.sp)
+                                Txt("Nothing is kept: it stays out of your history and memory, and it's deleted as soon as you leave.", Modifier.padding(horizontal = 40.dp), size = 16.sp, color = c.textDim, align = TextAlign.Center, lineHeight = 23.sp)
                             } else {
                             Ico(Ic.Ghost, tint = c.textDim, size = 56.dp)
                             Spacer(Modifier.height(22.dp))
-                            Txt(SChat.incognitoDesc, Modifier.padding(horizontal = 40.dp), size = 18.sp, color = c.textDim, align = TextAlign.Center)
+                            Txt("Incognito chats stay out of your recents and are deleted when you leave them.", Modifier.padding(horizontal = 40.dp), size = 18.sp, color = c.textDim, align = TextAlign.Center)
                             }
                         } else {
                             if (Oc.look.id.kimiLike) {
                                 com.cl0de.app.ui.components.KimiHero(code, typing = state.text.isNotEmpty()) { nav.push(com.cl0de.app.ui.Route.Providers) }
+                                androidx.compose.animation.AnimatedVisibility(state.text.isEmpty(), enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Mo.SMALL, easing = Mo.Out)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Mo.TAP, easing = Mo.Out))) {
+                                    Column { Spacer(Modifier.height(22.dp)); com.cl0de.app.ui.components.AskIdeas(code) { state.text = it } }
+                                }
                             } else if (Oc.look.id in lookHomes) {
                                 LookHome(Oc.look.id, code) { state.text = it }
                             } else if (Oc.desktop) {
@@ -161,34 +191,64 @@ fun HomeScreen(nav: Nav, onMenu: () -> Unit, code: Boolean = false) {
                     }
                 }
             }
+            // in December the countdown to midnight, on 1 January the greeting
+            if (!ghost) com.cl0de.app.ui.components.NewYearLine(Modifier.padding(top = 22.dp))
             Spacer(Modifier.height(80.dp))
         }
+        }
+        }
+        }
         Column(
-            Modifier.navigationBarsPadding().onGloballyPositioned { composerRect = it.boundsInRoot() }
+            Modifier.bottomBarPadding().onGloballyPositioned { composerRect = it.boundsInRoot() }
                 .graphicsLayer { alpha = 1f - prog.value * 1.4f; translationY = prog.value * 90f },
         ) {
-            if (Oc.look.id.kimiLike && !ghost && !state.text.startsWith("/")) com.cl0de.app.ui.components.KimiQuickChips(nav, code) { state.text = it }
+            // no quick chips above the field (New project, Code, Scheduled…): the home screen stays clean.
+            // A code chat shows its folder and branch here, as in the chat; a tap picks another folder.
+            if (code && Graph.prefs.composerChips) Box(Modifier.padding(bottom = 6.dp)) { ComposerChips(Graph.prefs.currentDir, git = !Graph.devices.isRemote) { picker = true } }
             ComposerHost(
                 state = state, nav = nav, busy = sending, dashed = ghost,
-                placeholder = if (Oc.look.id.kimiLike) SChat.askMePlaceholder else if (code) SChat.describeTask else SChat.chatWithOpenCode,
+                placeholder = if (code) "Describe a task" else if (Oc.look.id.kimiLike) "Ask anything" else "Chat with OpenCode…",
                 onStop = {},
                 onVoice = if (code || ghost) null else ({ voiceHome = true }),
                 onSend = {
                     val text = state.text.trim()
                     val atts = state.attachments.toList()
-                    state.clear(); sending = true; flightText = text
+                    state.clear(); sending = true
                     scope.launch {
+                        var gone = false
                         try {
                             val dir = if (code || Graph.devices.isRemote) Graph.prefs.currentDir else CHAT_DIR
                             if (!Graph.devices.isRemote) Graph.paths.host(dir).mkdirs()
-                            val flight = launch { prog.animateTo(1f, androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-                            val s = Graph.chats.createSession(dir)
+                            // right after setup OpenCode may still be starting: the message waits on the home screen
+                            // (the input shows it's busy) instead of flying off into an empty chat that hangs
+                            if (!Graph.devices.isRemote && Graph.runtime.state.value !is com.cl0de.app.runtime.RuntimeState.Running) {
+                                kotlinx.coroutines.withTimeoutOrNull(90_000) { Graph.runtime.state.first { it is com.cl0de.app.runtime.RuntimeState.Running } }
+                                    ?: throw IllegalStateException(com.cl0de.app.data.I18n.t("OpenCode is still starting, try again in a moment"))
+                            }
+                            if (!com.cl0de.app.data.MegaSearch.ready(null)) throw com.cl0de.app.data.MegaSearch.Cancelled()
+                            val s = kotlinx.coroutines.withTimeoutOrNull(30_000) { Graph.chats.createSession(dir) }
+                                ?: throw IllegalStateException(com.cl0de.app.data.I18n.t("OpenCode didn't answer, try again in a moment"))
+                            flightText = text
+                            val flight = launch { prog.animateTo(1f, androidx.compose.animation.core.tween(Mo.SCREEN, easing = Mo.Out)) }
                             if (ghost) Graph.chats.markIncognito(s.id)
-                            Graph.chats.send(ctx, s.id, text, atts)
+                            // the chat opens when the bubble lands, whatever the send does: with a model that doesn't
+                            // answer, waiting for it here left the home screen faded out with the bubble stuck in the corner.
+                            // A send that fails or hangs shows in the chat as "didn't go, send again".
+                            gone = true
+                            Graph.scope.launch {
+                                runCatching { kotlinx.coroutines.withTimeout(40_000) { Graph.chats.send(ctx, s.id, text, atts) } }.onFailure { e ->
+                                    val msg = if (e is kotlinx.coroutines.TimeoutCancellationException) com.cl0de.app.data.I18n.t("OpenCode didn't answer, try again in a moment") else e.message
+                                    Graph.chats.stalled.update { it + (s.id to com.cl0de.app.data.ChatHub.Stall(text, atts, msg)) }
+                                }
+                            }
                             flight.join()
                             nav.openChatInstant(s.id)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            // went to another screen while the server was starting: the message waits here, unsent
+                            if (!gone && !ghost && state.text.isBlank()) { state.text = text; state.attachments.addAll(atts) }
+                            throw e
                         } catch (e: Exception) {
-                            Graph.chats.toasts.tryEmit(e.message ?: SChat.couldNotStartChat)
+                            Graph.chats.toasts.tryEmit(e.message ?: "Could not start the chat")
                             state.text = text; state.attachments.addAll(atts)
                             flightText = null; prog.snapTo(0f)
                         } finally { sending = false }
@@ -232,7 +292,7 @@ fun HomeScreen(nav: Nav, onMenu: () -> Unit, code: Boolean = false) {
     if (picker) ProjectPicker({ picker = false })
 }
 
-/** "Build · Model  Provider", like the mode line in terminal OpenCode. */
+/** "Build, Model  Provider", like the mode line in terminal OpenCode. */
 @Composable
 private fun ModeLine(code: Boolean) {
     val c = Oc.c
@@ -242,44 +302,44 @@ private fun ModeLine(code: Boolean) {
     val model = provider?.models?.get(prefs.modelId)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Txt(if (code) prefs.agent.replaceFirstChar { it.uppercase() } else S.chat, size = 15.sp, color = c.link, family = Oc.mono)
-            Txt("  ·  ", size = 15.sp, color = c.textDim, family = Oc.mono)
-            Txt(model?.name?.ifBlank { null } ?: if (providers.isEmpty()) "…" else prefs.modelId.ifBlank { SChat.noModel }, size = 15.sp, family = Oc.mono, maxLines = 1)
+            Txt(if (code) prefs.agent.replaceFirstChar { it.uppercase() } else "Chat", size = 15.sp, color = c.link, family = Oc.mono)
+            Txt(", ", size = 15.sp, color = c.textDim, family = Oc.mono)
+            Txt(model?.name?.ifBlank { null } ?: if (providers.isEmpty()) "…" else prefs.modelId.ifBlank { "no model" }, size = 15.sp, family = Oc.mono, maxLines = 1)
         }
         provider?.let { Txt(it.name, Modifier.padding(top = 4.dp), size = 13.sp, color = c.textDim, family = Oc.mono, maxLines = 1) }
     }
 }
 
-private fun tips() = listOf(
-    SChat.tipRemember,
-    SChat.tipHold,
-    SChat.tipGhost,
-    SChat.tipScheduled,
-    SChat.tipSwitchModel,
-    SChat.tipAttach,
+private val tips = listOf(
+    "Say \"remember that…\" and OpenCode keeps it on a memory shelf.",
+    "Hold a message to copy it, edit it or select text.",
+    "Tap the ghost for a chat that leaves no trace.",
+    "Scheduled runs a prompt every day at a time you pick.",
+    "Switch the model right from the composer.",
+    "Attach screenshots and photos: OpenCode can read them.",
 )
 
-private fun codeTips() = listOf(
-    SChat.tipPickProject,
-    SChat.tipAddDevice,
-    SChat.tipPermissions,
-    SChat.tipArtifacts,
+private val codeTips = listOf(
+    "Pick the project in the corner before you start.",
+    "Code → Add device lets you steer OpenCode on your computer.",
+    "Permissions decide what OpenCode may change without asking.",
+    "Artifacts collects the files OpenCode wrote for you.",
 )
 
 @Composable
 private fun TipLine(code: Boolean) {
     val c = Oc.c
     var i by remember { mutableStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(6000); i = (i + 1) % tips().size } }
-    val tips = if (code) codeTips() else tips()
+    val tips = if (code) codeTips else tips
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(6000); i = (i + 1) % tips.size } }
     Row(Modifier.padding(horizontal = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         Box(Modifier.width(8.dp).height(8.dp).clip(CircleShape).background(c.warn))
         Spacer(Modifier.width(10.dp))
-        Txt(SChat.tip, size = 15.sp, color = c.warn, family = Oc.mono)
+        Txt("Tip", size = 15.sp, color = c.warn, family = Oc.mono)
         Spacer(Modifier.width(10.dp))
         androidx.compose.animation.AnimatedContent(
             i, label = "tip",
-            transitionSpec = { (fadeIn(androidx.compose.animation.core.tween(350)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(350)) { it / 3 }) togetherWith fadeOut(androidx.compose.animation.core.tween(200)) },
+            transitionSpec = { (fadeIn(androidx.compose.animation.core.tween(350)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(350)) { it / 3 }) togetherWith fadeOut(androidx.compose.animation.core.tween(Mo.MEDIUM, easing = Mo.Out)) },
         ) { k -> Txt(tips[k], size = 15.sp, color = c.textDim, family = Oc.mono, maxLines = 2, lineHeight = 21.sp) }
     }
 }
@@ -305,11 +365,11 @@ private fun DesktopChips(code: Boolean, dirName: String, onProject: () -> Unit, 
         if (code) {
             chip(dirName, Ic.Folder, false, onProject)
             Spacer(Modifier.width(8.dp))
-            chip(if (git) "Git" else SChat.noGit, Ic.Code, true, null)
+            chip(if (git) "Git" else "No Git", Ic.Code, true, null)
         } else {
-            chip(S.chat, Ic.Chat, false, null)
+            chip("Chat", Ic.Chat, false, null)
             Spacer(Modifier.width(8.dp))
-            chip(if (Graph.prefs.memoryEnabled) SChat.memoryOn else SChat.memoryOff, Ic.Server, true, onMemory)
+            chip(if (Graph.prefs.memoryEnabled) "Memory on" else "Memory off", Ic.Server, true, onMemory)
         }
     }
 }

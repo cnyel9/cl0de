@@ -1,5 +1,9 @@
 package com.cl0de.app.ui.screens
 
+import androidx.compose.animation.core.tween
+import com.cl0de.app.ui.theme.Mo
+
+import androidx.compose.ui.text.withStyle
 import com.cl0de.app.ui.theme.kimiLike
 import com.cl0de.app.ui.theme.screenBackdrop
 import androidx.compose.foundation.background
@@ -41,8 +45,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SAcct
 import com.cl0de.app.ui.components.tap
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.Route
@@ -60,11 +62,11 @@ import kotlinx.coroutines.launch
 fun ago(ms: Long): String {
     val d = (System.currentTimeMillis() - ms) / 1000
     return when {
-        d < 60 -> SAcct.justNow
-        d < 3600 -> SAcct.minutesAgo(d / 60)
-        d < 86400 -> SAcct.hoursAgo(d / 3600)
-        d < 172800 -> S.yesterday
-        else -> SAcct.daysAgo(d / 86400)
+        d < 60 -> "just now"
+        d < 3600 -> "${d / 60} minute${if (d / 60 == 1L) "" else "s"} ago"
+        d < 86400 -> "${d / 3600} hour${if (d / 3600 == 1L) "" else "s"} ago"
+        d < 172800 -> "Yesterday"
+        else -> "${d / 86400} days ago"
     }
 }
 
@@ -89,15 +91,24 @@ fun RecentsScreen(nav: Nav, onMenu: () -> Unit) {
     var hits by remember { mutableStateOf<List<com.cl0de.app.data.Search.Hit>>(emptyList()) }
     var memHits by remember { mutableStateOf<List<com.cl0de.app.data.Search.MemoryHit>>(emptyList()) }
     LaunchedEffect(query) {
-        if (query.trim().length < 2) { hits = emptyList(); memHits = emptyList(); return@LaunchedEffect }
+        if (com.cl0de.app.data.Search.words(query).sumOf { it.length } < 2) { hits = emptyList(); memHits = emptyList(); return@LaunchedEffect }
         kotlinx.coroutines.delay(300)
         hits = com.cl0de.app.data.Search.chats(query.trim())
         memHits = com.cl0de.app.data.Search.memory(query.trim())
     }
 
     val needInput = (questions.map { it.sessionID } + perms.map { it.sessionID }).toSet()
-    val list = sessions.filter { s ->
-        (query.isBlank() || s.displayTitle.contains(query, true) || s.directory.contains(query, true)) && when (filter) {
+    val all by Graph.chats.allSessions.collectAsState()
+    val unseen by Graph.chats.doneUnseen.collectAsState()
+    val base = if (filter == "archived") all.values.filter { it.parentID == null && it.time.archived != null }.sortedByDescending { it.time.updated } else sessions
+    val projects = remember(query, sessions) {
+        if (!Graph.prefs.searchProjects || query.isBlank()) emptyList()
+        else knownProjects().map { it.first }.filter { com.cl0de.app.data.Search.matches(it.substringAfterLast('/'), com.cl0de.app.data.Search.words(query)) }
+    }
+    // every word of the query, in any order, in the title or the folder ("отчёт май" finds "Май: отчет по продажам")
+    val words = remember(query) { com.cl0de.app.data.Search.words(query) }
+    val list = base.filter { s ->
+        (words.isEmpty() || com.cl0de.app.data.Search.matches(s.displayTitle + " " + s.directory.substringAfterLast('/'), words)) && when (filter) {
             "pinned" -> s.id in pinned
             "working" -> statuses[s.id] != null
             "input" -> s.id in needInput
@@ -108,21 +119,17 @@ fun RecentsScreen(nav: Nav, onMenu: () -> Unit) {
     Box(Modifier.fillMaxSize().screenBackdrop("RecentsScreen1")) {
         Column(Modifier.fillMaxSize()) {
             TopBar(
-                SAcct.recents,
-                left = { if (selecting) IconBtn(Ic.Back, { selecting = false; selected.clear() }) else IconBtn(Ic.Menu, onMenu) },
+                "Recents",
+                left = { if (selecting) IconBtn(Ic.Back, { selecting = false; selected.clear() }) else com.cl0de.app.ui.components.MenuBtn(onMenu) },
                 right = {
                     if (selecting) IconBtn(Ic.Trash, { if (selected.isNotEmpty()) confirm = true }, tint = if (selected.isEmpty()) c.textDim else c.text)
                     else {
                         Box {
                             IconBtn(Ic.Sliders, { filterMenu = true })
-                            DropdownMenu(filterMenu, { filterMenu = false }, containerColor = c.surface) {
-                                listOf("all" to S.all, "pinned" to SAcct.pinned, "working" to SAcct.working, "input" to SAcct.needsInput).forEach { (k, l) ->
-                                    DropdownMenuItem(
-                                        text = { Txt(l, size = 17.sp, color = if (filter == k) c.link else c.text) },
-                                        onClick = { filter = k; filterMenu = false },
-                                    )
-                                }
-                            }
+                            if (filterMenu) com.cl0de.app.ui.components.FloatMenu({ filterMenu = false },
+                                listOf("all" to "All", "pinned" to "Pinned", "working" to "Working", "input" to "Needs input", "archived" to "Archived").map { (k, l) ->
+                                    com.cl0de.app.ui.components.FloatItem(l, selected = filter == k) { filter = k }
+                                })
                         }
                         IconBtn(Ic.ListCheck, { selecting = true })
                     }
@@ -134,7 +141,7 @@ fun RecentsScreen(nav: Nav, onMenu: () -> Unit) {
             val focus = remember { androidx.compose.ui.focus.FocusRequester() }
             LaunchedEffect(Unit) {
                 if (fromDrawer) {
-                    fly.animateTo(0f, androidx.compose.animation.core.spring(0.82f, 260f))
+                    fly.animateTo(0f, androidx.compose.animation.core.spring(1f, 400f))
                     runCatching { focus.requestFocus() }
                 }
             }
@@ -150,20 +157,20 @@ fun RecentsScreen(nav: Nav, onMenu: () -> Unit) {
             ) {
                 Ico(Ic.Search, tint = c.textDim, size = 24.dp); Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Txt(SAcct.searchChatsAndMemory, size = 18.sp, color = c.textDim)
+                    if (query.isEmpty()) Txt(if (Graph.prefs.searchProjects) "Search chats, projects and memory" else "Search chats and memory", size = 18.sp, color = c.textDim)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = c.text, fontSize = 18.sp), cursorBrush = SolidColor(c.text), modifier = Modifier.fillMaxWidth().focusRequester(focus))
                 }
             }
-            if (list.isEmpty() && hits.isEmpty() && memHits.isEmpty()) EmptyState(Ic.Code, SAcct.nothingHere, if (sessions.isEmpty()) SAcct.startSessionHint else SAcct.noSessionsMatchFilter, Modifier.padding(top = 60.dp))
+            if (list.isEmpty() && hits.isEmpty() && memHits.isEmpty() && projects.isEmpty()) EmptyState(Ic.Code, if (query.isNotBlank()) "Nothing found" else "Nothing here", if (query.isNotBlank()) "No chat, project or memory has these words." else if (sessions.isEmpty()) "Start a session and it will show up here." else "No sessions match this filter.", Modifier.padding(top = 60.dp), mood = if (query.isNotBlank()) com.cl0de.app.ui.components.MiniMood.Search else com.cl0de.app.ui.components.MiniMood.Idle)
             LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 120.dp)) {
-                items(list, key = { it.id }) { s ->
+                items(list, key = { it.id }) { s -> Box(Modifier.animateItem(fadeInSpec = tween(Mo.SMALL, easing = Mo.Out), placementSpec = tween(Mo.MEDIUM, easing = Mo.Out), fadeOutSpec = tween(Mo.TAP, easing = Mo.Out))) {
                     var actions by remember { mutableStateOf(false) }
-                    if (actions) SessionActionsSheet(s) { actions = false }
                     Row(
                         Modifier.fillMaxWidth().tap(scale = 1f, onLongClick = { if (!selecting) actions = true }) { if (selecting) { if (s.id in selected) selected.remove(s.id) else selected.add(s.id) } else nav.openChat(s.id) }
                             .padding(horizontal = 20.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        SessionActionsMenu(s, actions) { actions = false }
                         if (selecting) {
                             val on = s.id in selected
                             Box(Modifier.size(26.dp).clip(Oc.round(8.dp)).border(1.5.dp, if (on) c.link else c.border, Oc.round(8.dp)).background(if (on) c.link else androidx.compose.ui.graphics.Color.Transparent), contentAlignment = Alignment.Center) {
@@ -171,46 +178,75 @@ fun RecentsScreen(nav: Nav, onMenu: () -> Unit) {
                             }
                             Spacer(Modifier.width(16.dp))
                         }
-                        Ico(if (statuses[s.id] != null) Ic.Zap else Ic.Terminal, tint = if (statuses[s.id] != null) c.accent else c.textDim, size = 22.dp)
+                        Ico(if (statuses[s.id] != null) Ic.Zap else if (com.cl0de.app.data.ChatKind.of(s) == com.cl0de.app.data.ChatKind.Code) Ic.Code else Ic.Chat, tint = if (statuses[s.id] != null) c.accent else c.textDim, size = 22.dp)
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
-                            Txt(s.displayTitle, size = 19.sp, maxLines = 1)
-                            Txt(ago(s.time.updated) + " · " + s.directory.substringAfterLast('/').ifBlank { "/" }, size = 15.sp, color = c.textDim, maxLines = 1)
+                            androidx.compose.material3.Text(marked(s.displayTitle, words, c.accent), color = c.text, fontSize = 19.sp, maxLines = 1, fontFamily = Oc.body)
+                            Txt(ago(s.time.updated) + ", " + s.directory.substringAfterLast('/').ifBlank { "/" }, size = 15.sp, color = c.textDim, maxLines = 1)
                         }
-                        if (s.id in needInput) Box(Modifier.size(10.dp).clip(CircleShape).background(c.link))
+                        if (s.id in needInput || s.id in unseen) Box(Modifier.size(10.dp).clip(CircleShape).background(if (s.id in needInput) c.link else c.text))
+                    }
+                }}
+                if (projects.isNotEmpty()) {
+                    item(key = "h-proj") { com.cl0de.app.ui.components.SectionLabel("Projects") }
+                    items(projects, key = { "pr$it" }) { d ->
+                        Row(Modifier.fillMaxWidth().tap(scale = 1f) { Graph.prefs.currentDir = d; nav.root(Route.Home) }.padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Ico(Ic.Folder, tint = c.textDim, size = 22.dp); Spacer(Modifier.width(16.dp))
+                            androidx.compose.material3.Text(marked(d.substringAfterLast('/').ifBlank { "/" }, words, c.accent), color = c.text, fontSize = 19.sp, maxLines = 1, fontFamily = Oc.body)
+                        }
                     }
                 }
                 if (hits.isNotEmpty()) {
-                    item(key = "h-msg") { com.cl0de.app.ui.components.SectionLabel(SAcct.inMessages) }
+                    item(key = "h-msg") { com.cl0de.app.ui.components.SectionLabel("In messages") }
                     items(hits.size, key = { "m$it" }) { i ->
                         val h = hits[i]
-                        Column(Modifier.fillMaxWidth().tap(scale = 1f) { nav.openChat(h.sessionId) }.padding(horizontal = 20.dp, vertical = 11.dp)) {
-                            Txt(h.title.ifBlank { SAcct.untitled } + " · " + ago(h.time), size = 14.sp, color = c.textDim, maxLines = 1)
-                            Txt((if (h.user) SAcct.youPrefix else "") + h.snippet, size = 16.sp, maxLines = 3, lineHeight = 22.sp)
+                        // opens the chat on the message itself, not at its end
+                        Column(Modifier.fillMaxWidth().tap(scale = 1f) { com.cl0de.app.data.Search.jump = h.sessionId to h.messageId; nav.openChat(h.sessionId) }.padding(horizontal = 20.dp, vertical = 11.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.Text(marked(h.title.ifBlank { com.cl0de.app.data.I18n.t("Untitled") }, words, c.accent), Modifier.weight(1f, fill = false), color = c.textDim, fontSize = 14.sp, maxLines = 1, fontFamily = Oc.body)
+                                Txt(", " + ago(h.time) + if (h.more > 0) ", " + com.cl0de.app.data.I18n.t("%d more").replace("%d", h.more.toString()) else "", size = 14.sp, color = c.textDim, maxLines = 1)
+                            }
+                            Spacer(Modifier.padding(top = 2.dp))
+                            androidx.compose.material3.Text(marked((if (h.user) com.cl0de.app.data.I18n.t("You") + ": " else "") + h.snippet, words, c.accent), color = c.text, fontSize = 16.sp, maxLines = 3, lineHeight = 22.sp, fontFamily = Oc.body)
                         }
                     }
                 }
                 if (memHits.isNotEmpty()) {
-                    item(key = "h-mem") { com.cl0de.app.ui.components.SectionLabel(SAcct.inMemory) }
+                    item(key = "h-mem") { com.cl0de.app.ui.components.SectionLabel("In memory") }
                     items(memHits.size, key = { "k$it" }) { i ->
                         val h = memHits[i]
                         Column(Modifier.fillMaxWidth().tap(scale = 1f) { nav.push(Route.Memory) }.padding(horizontal = 20.dp, vertical = 11.dp)) {
                             Txt(h.shelf, size = 14.sp, color = c.textDim, maxLines = 1)
-                            Txt(h.line, size = 16.sp, maxLines = 3, lineHeight = 22.sp)
+                            androidx.compose.material3.Text(marked(h.line, words, c.accent), color = c.text, fontSize = 16.sp, maxLines = 3, lineHeight = 22.sp, fontFamily = Oc.body)
                         }
                     }
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) { Pill(SAcct.newSession, { nav.root(Route.Home) }, icon = Ic.Plus) }
+        Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) { Pill("New session", { nav.root(Route.Home) }, icon = Ic.Plus) }
     }
     if (confirm) {
-        OcDialog(SAcct.deleteSessions(selected.size), { confirm = false }, S.delete, {
-            val ids = selected.toList(); confirm = false; selecting = false; selected.clear()
-            scope.launch {
-                ids.forEach { id -> runCatching { Graph.api.deleteSession(id, Graph.chats.session(id)?.directory) }; Graph.chats.forget(id) }
-                Graph.chats.refreshSessions()
-            }
-        }, danger = true) { Txt(SAcct.cannotBeUndone, size = 16.sp, color = c.textDim) }
+        LaunchedEffect(Unit) { val ids = selected.toList(); confirm = false; selecting = false; selected.clear(); Graph.chats.deleteWithUndo(ids) }
+    }
+}
+
+/**
+ * The text with every word of the query marked, like a highlighter: a soft accent background under the
+ * letters and the letters a little bolder, so you see at a glance why it was found. Matched folded
+ * (case, ё as е), which keeps every char in its place, so the marks land on the original letters.
+ */
+private fun marked(text: String, words: List<String>, accent: androidx.compose.ui.graphics.Color) = androidx.compose.ui.text.buildAnnotatedString {
+    append(text)
+    if (words.sumOf { it.length } < 2) return@buildAnnotatedString
+    val folded = com.cl0de.app.data.Search.fold(text)
+    val style = androidx.compose.ui.text.SpanStyle(background = accent.copy(alpha = 0.28f), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+    for (w in words) {
+        var at = 0
+        while (true) {
+            val i = folded.indexOf(w, at)
+            if (i < 0) break
+            addStyle(style, i, i + w.length)
+            at = i + w.length
+        }
     }
 }

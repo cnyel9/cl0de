@@ -1,5 +1,8 @@
 package com.cl0de.app.ui.screens
 
+import com.cl0de.app.ui.openIn
+import com.cl0de.app.ui.theme.Mo
+
 import com.cl0de.app.ui.theme.screenBackdrop
 import android.annotation.SuppressLint
 import android.content.ClipboardManager
@@ -43,11 +46,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,12 +68,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SAcct
 import com.cl0de.app.R
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.Route
@@ -85,9 +84,14 @@ import com.cl0de.app.ui.theme.Oc
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val CONSOLE_LOGIN = "https://opencode.ai/console/login"
+// after the sign-in straight to the page with the keys: the console opened its whole workspace first, and on a slow
+// phone that page alone took a minute, thrown away right after (#50)
+private const val CONSOLE_LOGIN = "https://opencode.ai/console/login?next=%2Faccount%23api-keys"
 private const val CONSOLE = "https://opencode.ai/console"
-private val KEY_RE = Regex("sk-[A-Za-z0-9_-]{20,}")
+// new keys are oc_sk_…, old ones sk-…; picked out of the clipboard and the console page
+private val KEY_RE = Regex("(?:oc_)?sk[-_][A-Za-z0-9_-]{24,}")
+// typed by hand: any long token, the server says whether it works
+private val TYPED_KEY_RE = Regex("[A-Za-z0-9_-]{20,}")
 
 /*
  * Connecting an OpenCode account: one API key works for both Zen (pay as you go) and Go (subscription).
@@ -103,18 +107,21 @@ private const val INJECT = """
   function say(s){ try { Android.onStage(s); } catch(e){} }
   if (navigator.clipboard && navigator.clipboard.writeText) {
     var o = navigator.clipboard.writeText.bind(navigator.clipboard);
-    navigator.clipboard.writeText = function(t){ try { if (/^sk-[A-Za-z0-9_-]{20,}/.test(t)) found(t.trim()); } catch(e){} return o(t); };
+    navigator.clipboard.writeText = function(t){ try { if (/^(oc_)?sk[-_][A-Za-z0-9_-]{24,}/.test(t.trim())) found(t.trim()); } catch(e){} return o(t); };
   }
   function els(){ return Array.prototype.slice.call(document.querySelectorAll('button,a,[role=button],[role=menuitem]')); }
   function byText(re){ return els().filter(function(e){ var t=(e.textContent||'').trim(); return re.test(t) && e.offsetParent !== null; })[0]; }
-  var tries = { nav: 0, create: 0, confirm: 0 };
+  // by the console's own marks first: its words follow the phone's language, so on most phones "Create API key" isn't there
+  function mark(q){ return Array.prototype.slice.call(document.querySelectorAll(q)).filter(function(e){ return e.offsetParent !== null; })[0]; }
+  var tries = { nav: 0, create: 0, confirm: 0, empty: 0 }, wait = 0;
   function step(){
+    if (Date.now() < wait) return;
     var p = location.pathname;
     if (p.indexOf('/login') >= 0 || p.indexOf('/signup') >= 0 || p.indexOf('/auth') === 0) {
       say('login');
       if (!window.__clicked && method) {
-        var want = method === 'github' ? 'GitHub' : 'email';
-        var b = byText(new RegExp('continue with\\s*' + want, 'i'));
+        var want = method === 'github' ? 'GitHub' : method === 'google' ? 'Google' : 'email';
+        var b = byText(new RegExp('continue with\\s*' + want, 'i')) || (method === 'email' ? null : byText(new RegExp('(^|\\s)' + want + '(\\s|$)', 'i')));
         if (b) { window.__clicked = 1; b.click(); }
       }
       return;
@@ -122,27 +129,44 @@ private const val INJECT = """
     if (p.indexOf('/console') !== 0) return;
     // the key is already on the page: take it
     var t = (document.body ? document.body.innerText : '') + ' ' + Array.prototype.map.call(document.querySelectorAll('input,textarea,code'), function(e){ return (e.value||'') + ' ' + (e.textContent||''); }).join(' ');
-    var m = t.match(/sk-[A-Za-z0-9_-]{20,}/);
+    var m = t.match(/oc_sk_[0-9a-f]{12}_[A-Za-z0-9_-]{32}/) || t.match(/(oc_)?sk[-_][A-Za-z0-9_-]{24,}/);
     if (m) { found(m[0]); return; }
-    var onKeys = /key/i.test(p) || !!byText(/^create (an? )?(api )?key/i);
-    if (!onKeys) {
-      say('console');
-      if (tries.nav < 6) { var l = byText(/^api keys?$/i) || byText(/^keys$/i); if (l) { tries.nav++; l.click(); } }
-      return;
-    }
-    say('keys');
     // the create dialog is open: name and confirm
-    var input = Array.prototype.slice.call(document.querySelectorAll('input[type=text],input:not([type])')).filter(function(e){ return e.offsetParent !== null && !e.value; })[0];
-    if (input && tries.confirm < 3) {
-      var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-      setter.call(input, 'OpenCode mobile'); input.dispatchEvent(new Event('input', { bubbles: true }));
-      var ok = byText(/^(create|save|confirm|add)( key)?$/i);
-      if (ok) { tries.confirm++; setTimeout(function(){ ok.click(); }, 300); }
+    var input = mark('#service-api-key-name');
+    if (input) {
+      say('keys');
+      if (tries.confirm < 3) {
+        tries.confirm++; wait = Date.now() + 1500;
+        if (!input.value) {
+          var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+          setter.call(input, 'Cl0de'); input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        setTimeout(function(){
+          var form = input.closest('form');
+          var ok = mark('[data-funnel="create-api-key:create"]') || (form && (form.querySelector('button[type=submit]') || (form.id && mark('button[type=submit][form="' + form.id + '"]')))) || byText(/^(create|save|confirm|add)( key)?$/i);
+          if (ok && !ok.disabled) ok.click();
+        }, 300);
+      }
       return;
     }
-    if (tries.create < 2) { var c = byText(/^create (an? )?(api )?key/i) || byText(/^(\+\s*)?new key$/i); if (c) { tries.create++; c.click(); } }
+    var add = mark('[data-funnel="account:add-api-key"],[data-funnel="keys:create-key"]') || byText(/^(\+\s*)?(create|add|new) (an? )?(api )?key$/i);
+    if (add) { say('keys'); if (tries.create < 2) { tries.create++; wait = Date.now() + 700; add.click(); } return; }
+    say('console');
+    // a new account has no workspace yet, and without one the page offers no keys: the console makes it on its own
+    // start page, so go there once and come back
+    if (p.indexOf('/console/account') === 0) {
+      if (mark('#api-keys') && ++tries.empty === 10 && !sessionStorage.getItem('__ocmWork')) {
+        sessionStorage.setItem('__ocmWork', '1'); sessionStorage.removeItem('__ocmKeys'); location.href = '/console/workspace';
+      }
+      return;
+    }
+    // personal keys live on the account page; older consoles had them behind a link in the menu
+    if (++tries.nav === 8 && !sessionStorage.getItem('__ocmKeys')) {
+      sessionStorage.setItem('__ocmKeys', '1'); location.href = '/console/account#api-keys'; return;
+    }
+    if (tries.nav > 16 && tries.nav < 28) { var l = byText(/^api keys?$/i) || byText(/^keys$/i); if (l) l.click(); }
   }
-  setInterval(step, 900);
+  setInterval(step, 450);
 })();
 """
 
@@ -152,10 +176,16 @@ fun ConsoleLoginScreen(method: String, nav: Nav) {
     val c = Oc.c
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    // choose | web | paste | saving | done | error
-    var stage by remember { mutableStateOf(if (method.isBlank()) "choose" else "web") }
-    var via by remember { mutableStateOf(method.ifBlank { "github" }) }
-    var webStage by remember { mutableStateOf("login") }   // login | console | keys
+    // choose | web | browser | paste | saving | done | error
+    // saveable: the sign-in page or the browser can make Android recreate the activity, and it must come back to the same step
+    var stage by rememberSaveable { mutableStateOf(if (method.isBlank()) "choose" else if (method == "google") "browser" else "web") }
+    var via by rememberSaveable { mutableStateOf(method.ifBlank { "github" }) }
+    var webStage by rememberSaveable { mutableStateOf("login") }   // login | console | keys
+    // seen: the first-launch sign-in offer must not come back on top of this screen
+    LaunchedEffect(Unit) { Graph.prefs.loginSeen = true }
+    // the console didn't give a key in half a minute: say so and offer the two ways that always work
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(stage, webStage) { slow = false; if (stage == "web" && webStage != "login") { delay(30_000); slow = true } }
     var error by remember { mutableStateOf<String?>(null) }
     var handled by remember { mutableStateOf(false) }
 
@@ -164,24 +194,33 @@ fun ConsoleLoginScreen(method: String, nav: Nav) {
         handled = true; stage = "saving"
         scope.launch {
             try { connectAccount(key, via); delay(400); stage = "done" }
-            catch (e: Exception) { error = e.message ?: SAcct.couldNotSaveKey; stage = "error"; handled = false }
+            catch (e: Exception) { error = e.message ?: "Could not save the key"; stage = "error"; handled = false }
         }
     }
+    fun openBrowser() = ctx.openIn(Intent(Intent.ACTION_VIEW, Uri.parse(CONSOLE_LOGIN)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-    BackHandler(stage in setOf("web", "paste", "error") && method.isBlank()) { stage = "choose"; handled = false }
+    // Google doesn't allow embedded windows: use the browser, and catch the key from the clipboard when the person comes back
+    if (stage == "browser") com.cl0de.app.ui.components.OnClipboard { text -> KEY_RE.find(text)?.let { accept(it.value) } }
+    BackHandler(stage in setOf("web", "browser", "paste", "error") && method.isBlank()) { stage = "choose"; handled = false }
 
     Column(Modifier.fillMaxSize().screenBackdrop("OpenCodeAccount1").statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(if (stage == "choose" || stage == "done" || method.isNotBlank()) Ic.Close else Ic.Back, {
                 if (stage == "choose" || stage == "done" || method.isNotBlank()) { if (!nav.pop()) nav.root(Route.Home) } else { stage = "choose"; handled = false }
             })
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (stage == "web") Steps(if (webStage == "keys") 1 else if (webStage == "console") 1 else 0) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (stage == "web" || stage == "browser") Steps(if (webStage == "keys") 1 else if (webStage == "console") 1 else 0) }
             Spacer(Modifier.width(48.dp))
         }
-        AnimatedContent(stage, Modifier.weight(1f), label = "acct", transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) }) { s ->
+        AnimatedContent(stage, Modifier.weight(1f), label = "acct", transitionSpec = { fadeIn(tween(Mo.SCREEN, easing = Mo.Out)) togetherWith fadeOut(tween(Mo.SMALL, easing = Mo.Out)) }) { s ->
             when (s) {
                 "choose" -> Choose(
-                    onMethod = { m -> via = m; stage = "web" },
+                    onMethod = { m ->
+                        via = m
+                        if (m == "google") {
+                            // Xiaomi and others may kill the app while the browser is open: the route itself remembers the step
+                            openBrowser(); nav.pop(); nav.push(Route.ConsoleLogin("google"))
+                        } else stage = "web"
+                    },
                     onPaste = { stage = "paste" },
                 )
                 "web" -> Box(Modifier.fillMaxSize()) {
@@ -196,42 +235,73 @@ fun ConsoleLoginScreen(method: String, nav: Nav) {
                                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                                 webChromeClient = WebChromeClient()
                                 addJavascriptInterface(object {
-                                    @JavascriptInterface fun onKey(k: String) { post { accept(k) } }
+                                    // only opencode.ai's own page may hand over a key: the login can lead to other sites,
+                                    // and their scripts see this bridge too
+                                    @JavascriptInterface fun onKey(k: String) { post { if (android.net.Uri.parse(url ?: "").host?.let { it == "opencode.ai" || it.endsWith(".opencode.ai") } == true) accept(k) } }
                                     @JavascriptInterface fun onStage(st: String) { post { webStage = st } }
-                                }, "Android")
+                                }, "Android") // i18n-ignore
                                 webViewClient = object : WebViewClient() {
-                                    override fun onPageFinished(v: WebView, u: String) { v.evaluateJavascript(INJECT.replace("%METHOD%", via), null) }
+                                    // as soon as the page shows: "finished" waits for its last picture and script
+                                    override fun onPageCommitVisible(v: WebView, u: String) { v.evaluateJavascript(INJECT.replace("%METHOD%", via), null) } // i18n-ignore
+                                    override fun onPageFinished(v: WebView, u: String) { v.evaluateJavascript(INJECT.replace("%METHOD%", via), null) } // i18n-ignore
                                 }
                                 loadUrl(CONSOLE_LOGIN)
                             }
                         },
                     )
                     // hint at the bottom: what's happening now
-                    Row(
+                    Column(
                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(14.dp).fillMaxWidth().clip(Oc.round(22.dp)).background(c.surfaceHigh)
                             .border(1.dp, c.border, Oc.round(22.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (webStage != "login") { Spinner(18.dp, stroke = 2.dp); Spacer(Modifier.width(12.dp)) }
-                        Txt(
-                            when (webStage) {
-                                "console" -> SAcct.signedInOpeningKeys
-                                "keys" -> SAcct.creatingKeyForPhone
-                                else -> SAcct.signInToOpenCodeHint
-                            },
-                            Modifier.weight(1f), size = 14.sp, lineHeight = 20.sp,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (webStage != "login" && !slow) { Spinner(18.dp, stroke = 2.dp); Spacer(Modifier.width(12.dp)) }
+                            Txt(
+                                when {
+                                    slow -> "The key didn't come by itself. Create one on this page and it is picked up, or paste it yourself."
+                                    webStage == "console" -> "Signed in. Opening your API keys…"
+                                    webStage == "keys" -> "Creating a key for this phone…"
+                                    else -> "Sign in to OpenCode. The app takes it from there."
+                                },
+                                Modifier.weight(1f), size = 14.sp, lineHeight = 20.sp,
+                            )
+                        }
+                        if (slow) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.cl0de.app.ui.components.SmallButton("Paste a key", { stage = "paste" })
+                            com.cl0de.app.ui.components.SmallButton("Open in browser", { openBrowser(); stage = "browser" })
+                        }
                     }
+                }
+                "browser" -> Column(Modifier.fillMaxSize().padding(horizontal = 28.dp), verticalArrangement = Arrangement.Center) {
+                    Heading("Finish in your browser", size = 28.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Txt("Google doesn't allow signing in inside apps, so this one takes a short detour.", size = 16.sp, color = c.textDim, lineHeight = 23.sp)
+                    Spacer(Modifier.height(26.dp))
+                    listOf("Sign in with Google", "Open API Keys and create a key", "Tap the key's copy button and come back").forEachIndexed { i, t ->
+                        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(30.dp).clip(CircleShape).background(c.surfaceHigh), contentAlignment = Alignment.Center) { Txt("${i + 1}", size = 14.sp, weight = FontWeight.Medium) }
+                            Spacer(Modifier.width(14.dp)); Txt(t, size = 16.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(26.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spinner(16.dp, stroke = 2.dp); Spacer(Modifier.width(10.dp))
+                        Txt("Waiting for the key in your clipboard…", size = 14.sp, color = c.textDim)
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    BigButton("Open the browser again", filled = false) { openBrowser() }
+                    Spacer(Modifier.height(10.dp))
+                    BigButton("Paste a key", filled = false) { stage = "paste" }
                 }
                 "paste" -> PasteKey { accept(it) }
                 "saving" -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spinner(40.dp); Spacer(Modifier.height(20.dp)); Txt(SAcct.connectingZenAndGo, size = 18.sp, color = c.textDim)
+                    Spinner(40.dp); Spacer(Modifier.height(20.dp)); Txt("Connecting Zen and Go…", size = 18.sp, color = c.textDim)
                 }
                 "done" -> Done { nav.root(Route.Home) }
                 else -> Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Txt(error ?: SAcct.somethingWentWrong, size = 17.sp, color = c.danger, align = TextAlign.Center, lineHeight = 24.sp)
+                    Txt(error ?: "Something went wrong", size = 17.sp, color = c.danger, align = TextAlign.Center, lineHeight = 24.sp)
                     Spacer(Modifier.height(20.dp))
-                    BigButton(SAcct.tryAgain, filled = false) { stage = if (method.isBlank()) "choose" else "web" }
+                    BigButton("Try again", filled = false) { stage = if (method.isBlank()) "choose" else "web" }
                 }
             }
         }
@@ -243,7 +313,7 @@ fun ConsoleLoginScreen(method: String, nav: Nav) {
 private fun Steps(at: Int) {
     val c = Oc.c
     Row(verticalAlignment = Alignment.CenterVertically) {
-        listOf(SAcct.signIn, SAcct.apiKey, S.done).forEachIndexed { i, t ->
+        listOf("Sign in", "API key", "Done").forEachIndexed { i, t ->
             if (i > 0) Box(Modifier.padding(horizontal = 8.dp).width(14.dp).height(1.dp).background(c.border))
             Box(Modifier.size(7.dp).clip(CircleShape).background(if (i <= at) c.text else c.border))
             Spacer(Modifier.width(6.dp))
@@ -263,25 +333,26 @@ private fun Choose(onMethod: (String) -> Unit, onPaste: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 22.dp, vertical = 8.dp)) {
         Mark(64.dp)
         Spacer(Modifier.height(20.dp))
-        Heading(SAcct.connectOpenCode, size = 30.sp)
+        Heading("Connect OpenCode", size = 30.sp)
         Spacer(Modifier.height(8.dp))
-        Txt(SAcct.oneAccountOneKey, size = 16.sp, color = c.textDim, lineHeight = 23.sp)
+        Txt("One account, one key that unlocks both plans. You pay OpenCode directly; the key stays on this phone.", size = 16.sp, color = c.textDim, lineHeight = 23.sp)
         Spacer(Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Plan(Modifier.weight(1f), "Zen", SAcct.payAsYouGo, SAcct.zenDesc, Ic.Sparkle)
-            Plan(Modifier.weight(1f), "Go", SAcct.goPrice, SAcct.goDesc, Ic.Zap)
+            Plan(Modifier.weight(1f), "Zen", "Pay as you go", "Hand-picked top models, checked to work well with the agent.", Ic.Sparkle)
+            Plan(Modifier.weight(1f), "Go", "\$10 / month", "Generous limits on strong open models for everyday coding.", Ic.Zap)
         }
         Spacer(Modifier.height(26.dp))
-        Txt(SAcct.signInWith, size = 14.sp, color = c.textDim)
+        Txt("Sign in with", size = 14.sp, color = c.textDim)
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Method(Ic.GitHub, "GitHub", SAcct.fastestInApp) { onMethod("github") }
-            Method(Ic.Mail, "Email", SAcct.codeArrivesInbox) { onMethod("email") }
+            Method(Ic.GitHub, "GitHub", "Fastest, done inside the app") { onMethod("github") }
+            Method(Ic.Mail, "Email", "A code arrives in your inbox") { onMethod("email") }
+            Method(Ic.Globe, "Google", "Opens your browser for a moment") { onMethod("google") }
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().clip(Oc.pill).tap(scale = 0.98f, onClick = onPaste).padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Ico(Ic.Key, tint = c.textDim, size = 18.dp); Spacer(Modifier.width(8.dp))
-            Txt(SAcct.iHaveApiKey, size = 15.sp, color = c.textDim)
+            Txt("I already have an API key", size = 15.sp, color = c.textDim)
         }
     }
 }
@@ -329,32 +400,32 @@ private fun PasteKey(onKey: (String) -> Unit) {
     val c = Oc.c
     val ctx = LocalContext.current
     var key by remember { mutableStateOf("") }
-    val valid = KEY_RE.matches(key.trim())
+    val valid = TYPED_KEY_RE.matches(key.trim())
     Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 22.dp)) {
-        Heading(SAcct.pasteYourKey, size = 28.sp)
+        Heading("Paste your key", size = 28.sp)
         Spacer(Modifier.height(8.dp))
-        Txt(SAcct.findKeyInConsole, size = 16.sp, color = c.textDim, lineHeight = 23.sp)
+        Txt("Find it in the OpenCode console under API Keys. It starts with “oc_sk_”.", size = 16.sp, color = c.textDim, lineHeight = 23.sp)
         Spacer(Modifier.height(22.dp))
         Row(
             Modifier.fillMaxWidth().clip(Oc.round(16.dp)).background(c.surface).border(1.dp, if (key.isNotBlank() && !valid) c.danger else c.border, Oc.round(16.dp)).padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f).padding(vertical = 16.dp)) {
-                if (key.isEmpty()) Txt("sk-…", size = 16.sp, color = c.textDim, family = Oc.mono)
+                if (key.isEmpty()) Txt("oc_sk_…", size = 16.sp, color = c.textDim, family = Oc.mono) // i18n-ignore
                 BasicTextField(key, { key = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = c.text, fontSize = 15.sp, fontFamily = Oc.mono), cursorBrush = SolidColor(c.text))
             }
             Box(Modifier.clip(Oc.pill).background(c.surfaceHigh).tap {
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                KEY_RE.find(cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty())?.let { key = it.value }
-            }.padding(horizontal = 14.dp, vertical = 9.dp)) { Txt(SAcct.paste, size = 14.sp) }
+                KEY_RE.find(cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty().trim())?.let { key = it.value } ?: cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim()?.takeIf { TYPED_KEY_RE.matches(it) }?.let { key = it }
+            }.padding(horizontal = 14.dp, vertical = 9.dp)) { Txt("Paste", size = 14.sp) }
         }
-        if (key.isNotBlank() && !valid) Txt(SAcct.notOpenCodeKey, Modifier.padding(top = 8.dp), size = 13.sp, color = c.danger)
+        if (key.isNotBlank() && !valid) Txt("That doesn't look like an OpenCode key.", Modifier.padding(top = 8.dp), size = 13.sp, color = c.danger)
         Spacer(Modifier.weight(1f))
-        BigButton(SAcct.connect, enabled = valid) { onKey(key.trim()) }
+        BigButton("Connect", enabled = valid) { onKey(key.trim()) }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().clip(Oc.pill).tap(scale = 0.98f) {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CONSOLE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center) { Txt(SAcct.openConsole, size = 15.sp, color = c.textDim) }
+            ctx.openIn(Intent(Intent.ACTION_VIEW, Uri.parse(CONSOLE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Center) { Txt("Open the console", size = 15.sp, color = c.textDim) }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -365,7 +436,7 @@ private fun Done(onStart: () -> Unit) {
     val c = Oc.c
     val ctx = LocalContext.current
     val pop = remember { Animatable(0.4f) }
-    LaunchedEffect(Unit) { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.tween(Mo.MEDIUM, easing = Mo.Out)) }
     val providers = Graph.catalog.providers.value
     val zen = providers.firstOrNull { it.id == "opencode" }?.models?.size ?: 0
     val go = providers.firstOrNull { it.id == "opencode-go" }?.models?.size ?: 0
@@ -375,27 +446,27 @@ private fun Done(onStart: () -> Unit) {
             Ico(Ic.Check, tint = c.bg, size = 44.dp)
         }
         Spacer(Modifier.height(24.dp))
-        Heading(SAcct.youreConnected, size = 30.sp)
+        Heading("You're connected", size = 30.sp)
         Spacer(Modifier.height(8.dp))
-        Txt(SAcct.keySavedOnPhone, size = 16.sp, color = c.textDim)
+        Txt("Your OpenCode key is saved on this phone.", size = 16.sp, color = c.textDim)
         Spacer(Modifier.height(22.dp))
         Column(Modifier.fillMaxWidth().clip(Oc.round(20.dp)).background(c.surface).border(1.dp, c.border, Oc.round(20.dp))) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ico(Ic.Sparkle, tint = c.accent, size = 20.dp); Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) { Txt("Zen", size = 16.sp, weight = FontWeight.Medium); Txt(if (zen > 0) SAcct.zenModelsLine(zen) else SAcct.payAsYouGo, size = 13.sp, color = c.textDim) }
+                Column(Modifier.weight(1f)) { Txt("Zen", size = 16.sp, weight = FontWeight.Medium); Txt(if (zen > 0) "$zen models, pay as you go" else "Pay as you go", size = 13.sp, color = c.textDim) }
                 Ico(Ic.Check, tint = c.ok, size = 18.dp)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ico(Ic.Zap, tint = c.accent, size = 20.dp); Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) { Txt("Go", size = 16.sp, weight = FontWeight.Medium); Txt(if (go > 0) SAcct.goModelsLine(go) else SAcct.worksWithGoPlan, size = 13.sp, color = c.textDim) }
-                Txt(SAcct.plan, Modifier.clip(Oc.pill).tap { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/go")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(horizontal = 10.dp, vertical = 6.dp), size = 14.sp, color = c.accent)
+                Column(Modifier.weight(1f)) { Txt("Go", size = 16.sp, weight = FontWeight.Medium); Txt(if (go > 0) "$go models, with the Go plan" else "Works with the Go plan", size = 13.sp, color = c.textDim) }
+                Txt("Plan", Modifier.clip(Oc.pill).tap { ctx.openIn(Intent(Intent.ACTION_VIEW, Uri.parse("https://opencode.ai/go")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.padding(horizontal = 10.dp, vertical = 6.dp), size = 14.sp, color = c.accent)
             }
         }
         Spacer(Modifier.height(10.dp))
-        Txt(SAcct.goUsageLimitsHint, size = 13.sp, color = c.textDim, lineHeight = 19.sp)
+        Txt("Usage limits for Go show up in the circle at the top of a chat.", size = 13.sp, color = c.textDim, lineHeight = 19.sp)
         Spacer(Modifier.weight(1f))
-        BigButton(SAcct.startChatting, onClick = onStart)
+        BigButton("Start chatting", onClick = onStart)
         Spacer(Modifier.height(12.dp))
     }
 }

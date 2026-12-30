@@ -33,29 +33,48 @@ class EventHub(private val api: OpenCodeApi, private val runtime: RuntimeControl
             combine(runtime.state, Graph.devices.activeId) { s, d -> if (d.isNotEmpty()) "remote:$d" else if (s is RuntimeState.Running) "local" else "" }
                 .distinctUntilChanged()
                 .collectLatest { target ->
-                    if (target.isNotEmpty()) connectLoop() else connected.value = false
+                    if (target.isNotEmpty()) connectLoop(local = target == "local") else connected.value = false
                 }
         }
     }
 
-    private suspend fun connectLoop() {
+    private suspend fun connectLoop(local: Boolean) {
         var backoff = 500L
+        // since when the stream hasn't opened; the server on this phone answering its health check but never letting
+        // the stream open (seen right after a first install) is restarted once a minute at most, and each failure
+        // goes to the server log, so Settings → OpenCode → Log shows why
+        var failingSince = 0L
+        var restarted = 0L
         while (currentCoroutineContext().isActive) {
             try {
-                withContext(Dispatchers.IO) { stream { backoff = 500L } }
-            } catch (_: Exception) { }
+                withContext(Dispatchers.IO) { stream { backoff = 500L; failingSince = 0L } }
+            } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) runtime.logLine("event stream: ${e.javaClass.simpleName} ${e.message ?: ""}") // i18n-ignore
+            }
             connected.value = false
+            val now = System.currentTimeMillis()
+            if (failingSince == 0L) failingSince = now
+            // a slow phone's server can take long to open it after a start (#32): restarting it at 20 s cut its start off
+            // again and again, so it waits 45 s (two minutes while health still answers), three minutes between restarts
+            if (local && now - failingSince > 45_000 && now - restarted > 180_000 && runtime.state.value is RuntimeState.Running &&
+                (now - failingSince > 120_000 || runCatching { api.healthVersionOrThrow(patient = true) }.isFailure) &&
+                // still loading or compacting: it opens the stream when it is through (the watchdog has the last word)
+                !(now - failingSince < 600_000 && runtime.isWorking())) {
+                restarted = now; failingSince = 0L
+                runtime.logLine("event stream never opened: restarting the server") // i18n-ignore
+                runtime.stopServer(); delay(1500); runtime.startServer()
+            }
             delay(backoff)
             backoff = (backoff * 2).coerceAtMost(8000)
         }
     }
 
     private suspend fun stream(onOpen: () -> Unit) {
-        val call = api.streamHttp.newCall(api.request("/global/event").header("Accept", "text/event-stream").build())
+        val call = (if (Graph.devices.isRemote) api.streamHttp else api.localStreamHttp).newCall(api.request("/global/event").header("Accept", "text/event-stream").build()) // i18n-ignore
         val handle = currentCoroutineContext().job.invokeOnCompletion { call.cancel() }
         try {
             call.execute().use { r ->
-                if (!r.isSuccessful) return
+                if (!r.isSuccessful) { runtime.logLine("event stream: HTTP ${r.code}"); return } // i18n-ignore
                 onOpen()
                 connected.value = true
                 generation.value++
@@ -73,10 +92,12 @@ class EventHub(private val api: OpenCodeApi, private val runtime: RuntimeControl
         } finally { handle.dispose() }
     }
 
-    private fun dispatch(json: String) {
-        val o = runCatching { OcJson.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return
+    /** Waits when the app can't keep up (a long reply on a slow phone): dropped events left chats "working" for good. */
+    private suspend fun dispatch(json: String) {
+        // cut like the chats themselves: a command's output or a picture of many megabytes also comes as an event
+        val o = runCatching { (if (json.length > 400_000) SlimJson(json.reader()).parse() else OcJson.parseToJsonElement(json)) as? JsonObject }.getOrNull() ?: return
         val payload = o.obj("payload") ?: o
         val type = payload.str("type") ?: return
-        events.tryEmit(Event(o.str("directory"), type, payload.obj("properties") ?: JsonObject(emptyMap())))
+        events.emit(Event(o.str("directory"), type, payload.obj("properties") ?: JsonObject(emptyMap())))
     }
 }

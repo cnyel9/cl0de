@@ -109,11 +109,21 @@ val TerminalLight = OcColors(
     userBubble = Color(0xFFF3F3F3), codeBg = Color(0xFFF3F3F3), scrim = Color(0x66000000),
 )
 
-val InterFamily = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_semibold, FontWeight.Bold),
+/** typ0, the almost typeface (OFL, github.com/mistqkw/typ0): the calmer cut, for text, buttons and lists. */
+val SansFamily = FontFamily(
+    Font(R.font.typ0_regular, FontWeight.Normal),
+    Font(R.font.typ0_medium, FontWeight.Medium),
+    Font(R.font.typ0_bold, FontWeight.SemiBold),
+    Font(R.font.typ0_bold, FontWeight.Bold),
+)
+/** typ0 is drawn smaller in its square than Inter was (lowercase 0.49em against 0.55em), so text is set a little larger. */
+private const val TYP0_SIZE = 1.03f
+/** typ0 Display: names and large headings. */
+val DisplayFamily = FontFamily(
+    Font(R.font.typ0_display_regular, FontWeight.Normal),
+    Font(R.font.typ0_display_medium, FontWeight.Medium),
+    Font(R.font.typ0_display_bold, FontWeight.SemiBold),
+    Font(R.font.typ0_display_bold, FontWeight.Bold),
 )
 
 /** Serif for replies and headings in the Claude edition: Source Serif 4 (OFL), the closest to Claude's font. */
@@ -137,36 +147,42 @@ object Oc {
 
     /** The current look (palettes, fonts, message style). */
     val look: Look @Composable @ReadOnlyComposable get() = Looks.of(Graph.prefs.edition)
+    /** Cl0de in the new design (paper and ink); false in Cl0de classic and in the other looks. */
+    val almost: Boolean @Composable @ReadOnlyComposable get() = Graph.prefs.edition == "cloud" && Graph.prefs.cloudStyle != "classic"
     /** The Claude frame: every look except Terminal and Desktop. */
     val claudeLike: Boolean @Composable @ReadOnlyComposable get() = Looks.of(Graph.prefs.edition).frame == "claude"
 
     val heading: FontFamily
         @Composable @ReadOnlyComposable get() = when (Graph.prefs.edition) {
             "terminal" -> FontFamily.Monospace
-            "desktop", "chatgpt", "kimi", "cloud", "cards", "messenger" -> InterFamily
-            "hairline" -> UnboundedFamily
-            "notebook" -> SerifDisplay
+            "desktop", "chatgpt", "kimi", "cloud" -> DisplayFamily
             else -> if (Graph.prefs.fontStyle == "default") SerifDisplay else FontFamily.Default
         }
     val body: FontFamily
         @Composable @ReadOnlyComposable get() = when (Graph.prefs.edition) {
             "terminal" -> FontFamily.Monospace
-            "notebook" -> SerifFamily
-            "messenger" -> FontFamily.Default
-            else -> if (Graph.prefs.fontStyle == "default" || Graph.prefs.edition != "claude") InterFamily else FontFamily.Default
+            else -> if (Graph.prefs.fontStyle == "default" || Graph.prefs.edition != "claude") SansFamily else FontFamily.Default
         }
-    /** Reply font: serif in Claude and Notebook. */
+    /** Reply font: the one picked in settings, else serif in Claude. */
     val reply: FontFamily
+        @Composable @ReadOnlyComposable get() = when (Graph.prefs.replyFont) {
+            "sans" -> SansFamily
+            "serif" -> SerifFamily
+            "mono" -> JetBrainsMono
+            else -> lookReply
+        }
+    /** Line spacing of replies from settings, as a factor. */
+    val lineK: Float get() = when (Graph.prefs.lineSpacing) { "tight" -> 0.88f; "loose" -> 1.18f; else -> 1f }
+    private val lookReply: FontFamily
         @Composable @ReadOnlyComposable get() = when (Graph.prefs.edition) {
             "claude" -> if (Graph.prefs.fontStyle == "default") SerifFamily else FontFamily.Default
-            "notebook" -> SerifFamily
             else -> body
         }
-    /** Small labels: mono in Hairline. */
+    /** Small labels. */
     val label: FontFamily
-        @Composable @ReadOnlyComposable get() = if (Graph.prefs.edition == "hairline") JetBrainsMono else body
+        @Composable @ReadOnlyComposable get() = body
     val mono: FontFamily
-        @Composable @ReadOnlyComposable get() = if (Graph.prefs.edition == "terminal" || Graph.prefs.codeFont == "mono") (if (Graph.prefs.edition == "hairline") JetBrainsMono else FontFamily.Monospace) else Oc.body
+        @Composable @ReadOnlyComposable get() = if (Graph.prefs.edition == "terminal" || Graph.prefs.codeFont == "mono") FontFamily.Monospace else Oc.body
 
     /** Corner radius: soft for Claude, restrained for desktop, square for terminal; new looks use their own multiplier. */
     @Composable @ReadOnlyComposable
@@ -176,7 +192,7 @@ object Oc {
         else -> Looks.of(Graph.prefs.edition).let { l -> RoundedCornerShape((r * l.radius).let { x -> l.radiusMax?.let { x.coerceAtMost(it.dp) } ?: x }) }
     }
 
-    /** Pills and round buttons: rectangles in terminal, rounded rectangles in desktop and hairline. */
+    /** Pills and round buttons: rectangles in terminal, rounded rectangles in desktop. */
     val pill: Shape
         @Composable @ReadOnlyComposable get() = when (Graph.prefs.edition) {
             "terminal" -> RoundedCornerShape(0.dp)
@@ -185,16 +201,48 @@ object Oc {
         }
 }
 
+
+/** The accents offered in settings: (#RRGGBB, name); "" is the look's own. */
+val ACCENTS = listOf("" to "Default", "#4A7DFB" to "Blue", "#8B7CF6" to "Violet", "#3FB98B" to "Green", "#E0A33A" to "Amber", "#E46AA0" to "Pink", "#D97757" to "Coral")
+
+private fun parseHex(s: String): Color? = s.removePrefix("#").toLongOrNull(16)?.takeIf { s.length == 7 }?.let { Color(0xFF000000 or it) }
+
+/** AMOLED (dark only) and the chosen accent laid over the look's palette. */
+fun OcColors.tuned(amoled: Boolean, accentHex: String): OcColors {
+    val black = amoled && isDark
+    val a = parseHex(accentHex)?.let { if (isDark) it else androidx.compose.ui.graphics.lerp(it, Color.Black, 0.18f) }
+    return OcColors(
+        isDark = isDark,
+        bg = if (black) Color.Black else bg,
+        surface = if (black) Color(0xFF0E0E10) else surface,
+        surfaceHigh = if (black) Color(0xFF18181B) else surfaceHigh,
+        text = text, textDim = textDim,
+        border = if (black) Color(0xFF26262A) else border,
+        accent = a ?: accent, link = a ?: link, toggleOn = a ?: toggleOn,
+        progressTrack = progressTrack, progressFill = a ?: progressFill,
+        danger = danger, ok = ok, warn = warn,
+        userBubble = if (black) Color(0xFF16161A) else userBubble,
+        codeBg = if (black) Color(0xFF0A0A0C) else codeBg,
+        scrim = scrim,
+    )
+}
+
 @Composable
 fun OcTheme(content: @Composable () -> Unit) {
     val mode = Graph.prefs.colorMode
     val dark = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val look = Looks.of(Graph.prefs.edition)
-    val colors = if (dark) look.dark else look.light
+    val colors = (if (dark) look.dark else look.light).tuned(Graph.prefs.amoled, Graph.prefs.accentColor)
     // Claude's fonts are noticeably smaller than my originals: a base factor of 0.88 taken from phone screenshots.
-    val scale = when (Graph.prefs.textSize) { "small" -> 0.8f; "large" -> 1f; else -> 0.88f }
+    val scale = when (Graph.prefs.textSize) { "smaller" -> 0.72f; "small" -> 0.8f; "large" -> 1f; "larger" -> 1.12f; "largest" -> 1.25f; else -> 0.88f } * if (Graph.prefs.edition == "terminal") 1f else TYP0_SIZE
     val ui = (Graph.prefs.uiScale.toFloatOrNull() ?: 100f) / 100f
     val d = LocalDensity.current
+    // laid out at the phone's own density, the one it came with, as the Claude app is: a bigger Display size in
+    // Android's settings made everything here a tenth larger than Claude next to it. Text keeps its size on screen
+    // (it was matched to Claude's already), so the font scale makes up for the smaller density. On a narrow phone
+    // the whole layout, text too, is drawn as on an ordinary one, a little smaller (see [layoutDensity]).
+    val stable = minOf(phoneBaseDensity(d.density), d.density)
+    val base = layoutDensity(d.density, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
     val scheme = if (dark) darkColorScheme(
         background = colors.bg, surface = colors.surface, onSurface = colors.text, onBackground = colors.text,
         primary = colors.link, surfaceContainer = colors.bg, surfaceContainerHigh = colors.surface,
@@ -204,8 +252,34 @@ fun OcTheme(content: @Composable () -> Unit) {
     )
     CompositionLocalProvider(
         LocalOc provides colors,
-        LocalDensity provides Density(d.density * ui, d.fontScale * scale),
+        LocalDensity provides Density(base * ui, d.fontScale * scale * d.density / stable),
     ) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme) {
+            // selected text: a quiet wash the letters stay clear on, handles in ink
+            CompositionLocalProvider(
+                androidx.compose.foundation.text.selection.LocalTextSelectionColors provides androidx.compose.foundation.text.selection.TextSelectionColors(colors.text, colors.text.copy(alpha = if (colors.isDark) 0.24f else 0.16f)),
+                content = content,
+            )
+        }
     }
+}
+
+/**
+ * The density the phone shipped with, before Display size in Android's settings changed it. Falls back to the
+ * current one where it isn't known (or looks wrong, as in tests).
+ */
+fun phoneBaseDensity(current: Float): Float {
+    val stable = android.util.DisplayMetrics.DENSITY_DEVICE_STABLE / 160f
+    return if (stable >= 1f && stable in current * 0.7f..current * 1.3f) stable else current
+}
+
+/**
+ * The density the app lays out at: the phone's own ([phoneBaseDensity], or the current one if Display size was
+ * made smaller), and on a phone narrower than an ordinary one (392dp) a little less, down to 85%, so a small
+ * screen shows the same layout as an ordinary phone instead of one that looks oversized on it.
+ */
+fun layoutDensity(current: Float, screenWidthDp: Int): Float {
+    val base = minOf(phoneBaseDensity(current), current)
+    val wide = screenWidthDp * current / base
+    return base * (wide / 392f).coerceIn(0.85f, 1f)
 }

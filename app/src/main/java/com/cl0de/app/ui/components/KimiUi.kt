@@ -1,5 +1,6 @@
 package com.cl0de.app.ui.components
 
+import androidx.compose.ui.graphics.compositeOver
 import com.cl0de.app.ui.theme.kimiLike
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateContentSize
@@ -7,6 +8,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +42,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,12 +68,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.cl0de.app.Graph
-import com.cl0de.app.data.S
-import com.cl0de.app.data.SChat
 import com.cl0de.app.api.ModelInfo
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.Route
 import com.cl0de.app.ui.theme.Ic
+import com.cl0de.app.ui.theme.Mo
 import com.cl0de.app.ui.theme.Oc
 import kotlinx.coroutines.launch
 
@@ -82,30 +89,48 @@ val LocalInTopBar = compositionLocalOf { false }
 
 /** Kimi round button: a dark circle with a thin outline. */
 @Composable
-fun KimiCircleBtn(icon: ImageVector, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 48.dp, tint: Color = Oc.c.text) {
+fun KimiCircleBtn(icon: ImageVector, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 48.dp, tint: Color = Oc.c.text, contentDescription: String? = com.cl0de.app.ui.theme.iconLabel(icon)) {
     val c = Oc.c
     Box(
-        Modifier.size(size).clip(CircleShape).background(c.surfaceHigh.copy(alpha = 0.7f)).border(1.dp, c.border, CircleShape).tap(onClick = onClick),
+        Modifier.size(size).clip(CircleShape).background(c.surfaceHigh.copy(alpha = 0.7f)).border(1.dp, c.border, CircleShape).tap(onClick = onClick)
+            .semantics { role = androidx.compose.ui.semantics.Role.Button; if (contentDescription != null) this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
-    ) { Ico(icon, tint = tint, size = 22.dp) }
+    ) { TopBarIcon(icon, tint, 22.dp) }
 }
 
-/** Model pill in the header: the active provider's name and the model in grey, like "Kimi K2.8 Preview". */
+/** Model pill in the header: "OpenCode" and the model in grey, like "Kimi K2.8 Preview". */
 @Composable
 fun KimiModelPill(onClick: () -> Unit) {
     val c = Oc.c
     val prefs = Graph.prefs
     val providers by Graph.catalog.providers.collectAsState()
-    val providerName = providers.firstOrNull { it.id == prefs.providerId }?.name?.takeIf { it.isNotBlank() } ?: prefs.providerId.ifBlank { "OpenCode" }
-    val name = providers.firstOrNull { it.id == prefs.providerId }?.models?.get(prefs.modelId)?.name?.takeIf { it.isNotBlank() } ?: prefs.modelId.ifBlank { S.model }
+    val name = providers.firstOrNull { it.id == prefs.providerId }?.models?.get(prefs.modelId)?.name?.takeIf { it.isNotBlank() } ?: prefs.modelId.ifBlank { "Model" }
     Row(
-        Modifier.padding(start = 8.dp).height(48.dp).widthIn(max = 196.dp).clip(CircleShape).background(c.surfaceHigh.copy(alpha = 0.7f))
+        Modifier.padding(start = 8.dp).height(48.dp).widthIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 168).coerceIn(160, 260).dp).clip(CircleShape)
+            .background(if (Oc.almost) androidx.compose.ui.graphics.Color.Transparent else c.surfaceHigh.copy(alpha = 0.7f))
             .border(1.dp, c.border, CircleShape).tap(scale = 0.97f, onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Txt(providerName, Modifier.widthIn(max = 90.dp), size = 17.sp, maxLines = 1)
-        Spacer(Modifier.width(7.dp))
-        Txt(name.removeSuffix(" Free").removeSuffix(" (Chat)"), Modifier.weight(1f, fill = false), size = 17.sp, color = c.textDim, maxLines = 1)
+        if (prefs.megaEnabled && prefs.megaArmed) {
+            Txt("Mega search", size = 17.sp, maxLines = 1)
+            Spacer(Modifier.width(7.dp))
+            Txt("beta", size = 15.sp, color = c.textDim, maxLines = 1)
+        } else {
+            // the model runs through OpenCode, so that's what we say, in any look; when both don't fit (a small phone,
+            // large text) the model's own name matters more and "OpenCode" steps aside
+            val model = name.removeSuffix(" Free")
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val style = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, fontFamily = Oc.body)
+            val room = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 168).coerceIn(160, 260).dp - 36.dp
+            val needed = with(androidx.compose.ui.platform.LocalDensity.current) {
+                (measurer.measure("OpenCode", style).size.width + measurer.measure(model, style).size.width).toDp() + 7.dp
+            }
+            if (needed <= room || model.length <= 6) {
+                Txt("OpenCode", size = 17.sp, maxLines = 1)
+                Spacer(Modifier.width(7.dp))
+            }
+            Txt(model, Modifier.weight(1f, fill = false), size = 17.sp, color = if (needed <= room) c.textDim else c.text, maxLines = 1)
+        }
     }
 }
 
@@ -205,83 +230,105 @@ fun KimiBall(modifier: Modifier, thinking: Boolean = false) {
 
 private enum class Mood { Idle, Happy, Angry, Sleep }
 
-/** Quick-action chips above the input (horizontal scroll). */
-@Composable
-fun KimiQuickChips(nav: Nav, code: Boolean, onPick: (String) -> Unit) {
-    val c = Oc.c
-    val items: List<Triple<String, ImageVector, () -> Unit>> = listOf(
-        Triple(S.newProject, Ic.FilePlus) { nav.push(Route.Projects) },
-        Triple("Code", Ic.Code) { nav.root(Route.Code) },
-        Triple(SChat.scheduled, Ic.Clock2) { nav.root(Route.Scheduled) },
-        Triple(SChat.writeLabel, Ic.Edit) { onPick("Help me write ") },
-        Triple(SChat.searchWeb, Ic.Globe) { onPick("Search the web for ") },
-    )
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.forEach { (label, icon, act) ->
-            Row(
-                Modifier.height(50.dp).clip(CircleShape).background(c.surfaceHigh.copy(alpha = 0.75f)).tap(scale = 0.96f, onClick = act).padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Ico(icon, tint = c.textDim, size = 20.dp)
-                Spacer(Modifier.width(9.dp))
-                Txt(label, size = 16.sp)
-            }
-        }
-    }
-}
-
 // ---------- model picker: a card drops from the top ----------
 
 @Composable
-fun KimiModelPanel(onDismiss: () -> Unit, onMore: () -> Unit) {
+fun KimiModelPanel(onDismiss: () -> Unit, onMore: () -> Unit, onTeam: (() -> Unit)? = null) {
     val c = Oc.c
     val prefs = Graph.prefs
     val providers by Graph.catalog.providers.collectAsState()
+    LaunchedEffect(Unit) { Graph.catalog.askWhileEmpty() }
     var page by remember { mutableStateOf("main") }
+    // a short choice (reasoning level, mode) opens right in the panel as a sheet from below, like in Kimi
+    var drop by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val agents by Graph.catalog.agents.collectAsState()
     LaunchedEffect(Unit) { if (agents.isEmpty()) runCatching { Graph.catalog.refresh() } }
     val current = Graph.catalog.model(prefs.providerId, prefs.modelId)
+    val agentList = agents.filter { it.mode != "subagent" && !it.hidden }.map { it.name to it.description }
+        .ifEmpty { listOf("build" to "Makes changes and runs commands", "plan" to "Reads and plans, doesn't change files") }
+    fun pickAgent(name: String) {
+        prefs.agent = name
+        scope.launch { runCatching { Graph.api.patchConfig(kotlinx.serialization.json.buildJsonObject { put("default_agent", kotlinx.serialization.json.JsonPrimitive(name)) }) } }
+    }
+    // opens out of the model pill with a little give and folds back into it before it goes
     val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
-    val featured = remember(providers, prefs.recentModels, prefs.providerId, prefs.modelId) {
+    LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 900f)) }
+    var closing by remember { mutableStateOf(false) }
+    fun dismiss() {
+        if (closing) return
+        closing = true
+        scope.launch { enter.animateTo(0f, tween(Mo.TAP, easing = Mo.Out)); onDismiss() }
+    }
+    // rows come in one after another, 25 ms apart, only on opening
+    fun Modifier.row(i: Int) = graphicsLayer {
+        val t = if (closing) 1f else ((enter.value - i * 0.05f) / 0.75f).coerceIn(0f, 1f)
+        alpha = t; translationY = (1f - t) * -6.dp.toPx()
+    }
+    var pinRev by remember { mutableStateOf(0) }
+    fun model(k: String) = Graph.catalog.model(k.substringBefore('/'), k.substringAfter('/'))?.let { k.substringBefore('/') to it }
+    // pinned ones on top, in the order pinned; then the three most recent that aren't pinned
+    val pinned = remember(providers, pinRev) { prefs.pinnedModels.split(',').filter { it.contains('/') }.mapNotNull(::model) }
+    val featured = remember(providers, prefs.recentModels, prefs.providerId, prefs.modelId, pinRev) {
         val out = LinkedHashMap<String, Pair<String, ModelInfo>>()
-        fun add(pid: String, m: ModelInfo?) { if (m != null) out.putIfAbsent("$pid/${m.id}", pid to m) }
+        fun add(pid: String, m: ModelInfo?) { if (m != null && !prefs.modelPinned(pid, m.id)) out.putIfAbsent("$pid/${m.id}", pid to m) }
+        // the order of the recent list, not "selected first": the picked model stays where it was
+        prefs.recentModels.split(',').filter { it.contains('/') }.forEach { k -> model(k)?.let { (pid, m) -> add(pid, m) } }
         add(prefs.providerId, Graph.catalog.model(prefs.providerId, prefs.modelId))
-        prefs.recentModels.split(',').filter { it.contains('/') }.forEach { k -> add(k.substringBefore('/'), Graph.catalog.model(k.substringBefore('/'), k.substringAfter('/'))) }
         providers.firstOrNull { it.id == prefs.providerId }?.models?.values?.sortedByDescending { it.release_date ?: "" }?.forEach { add(prefs.providerId, it) }
         out.values.take(3).toList()
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)) {
+    val haptic = rememberHaptic()
+    // a long press pins a model to the top of the panel, or lets it go
+    fun togglePin(pid: String, m: ModelInfo) {
+        val pin = !prefs.modelPinned(pid, m.id)
+        prefs.setModelPinned(pid, m.id, pin); pinRev++; haptic()
+        Graph.chats.toasts.tryEmit(com.cl0de.app.data.I18n.t(if (pin) "Pinned to the top" else "Unpinned"))
+    }
+    // the back gesture goes up a level inside the panel (a choice, a page) before it closes the panel
+    Dialog(onDismissRequest = { when { drop != null -> drop = null; page != "main" -> page = "main"; else -> dismiss() } }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // a stray touch must not throw the panel away: taps outside count only after it has been open a moment,
+        // and with a choice open below they close that choice first
+        val openedAt = remember { System.currentTimeMillis() }
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) {
+            when {
+                System.currentTimeMillis() - openedAt < 450 -> Unit
+                drop != null -> drop = null
+                page != "main" -> page = "main"
+                else -> dismiss()
+            }
+        }) {
             Column(
                 Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
-                    .graphicsLayer { alpha = enter.value; translationY = (1 - enter.value) * -24.dp.toPx(); scaleY = 0.96f + 0.04f * enter.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }
+                    .graphicsLayer {
+                        val v = enter.value
+                        alpha = (v * 1.6f).coerceIn(0f, 1f); translationY = (1 - v) * -10.dp.toPx()
+                        scaleX = 0.94f + 0.06f * v; scaleY = 0.88f + 0.12f * v
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                    }
                     .clip(RoundedCornerShape(32.dp)).background(c.surfaceHigh).border(1.dp, c.border, RoundedCornerShape(32.dp))
                     .clickable(remember { MutableInteractionSource() }, null) {}
-                    .animateContentSize(tween(240, easing = FastOutSlowInEasing))
+                    .animateContentSize(tween(Mo.MEDIUM, easing = Mo.Out))
                     .padding(vertical = 10.dp),
             ) {
                 // panel pages switch with a slide: deeper goes right to left, back goes left to right
                 androidx.compose.animation.AnimatedContent(page, label = "panel", transitionSpec = {
                     val fwd = targetState != "main"
                     val dir = if (fwd) 1 else -1
-                    (androidx.compose.animation.slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 * dir } + androidx.compose.animation.fadeIn(tween(200))) togetherWith
-                        (androidx.compose.animation.slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 3 * dir } + androidx.compose.animation.fadeOut(tween(140)))
+                    (androidx.compose.animation.slideInHorizontally(tween(Mo.MEDIUM, easing = Mo.Out)) { it / 6 * dir } + androidx.compose.animation.fadeIn(tween(Mo.SMALL, delayMillis = 40))) togetherWith
+                        (androidx.compose.animation.slideOutHorizontally(tween(Mo.SMALL, easing = Mo.Out)) { -it / 8 * dir } + androidx.compose.animation.fadeOut(tween(Mo.TAP)))
                 }) { pg ->
                     Column {
-                        if (pg != "main") KimiBackRow(when (pg) { "effort" -> SChat.reasoningLevel; "agent" -> SChat.modeLabel; else -> SChat.moreModels }) { page = "main" }
+                        if (pg != "main") KimiBackRow(when (pg) { "effort" -> "Reasoning level"; "agent" -> "Mode"; "team" -> "Orchestra"; else -> "More models" }) { page = "main" }
                         when (pg) {
+                            "team" -> Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) { com.cl0de.app.ui.screens.TeamPanel(onAll = onTeam, onCreated = { dismiss() }) }
                             "effort" -> Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
-                                KimiPanelRow(SChat.defaultLabel, SChat.letModelDecide, prefs.variant.isBlank()) { prefs.variant = ""; page = "main" }
-                                current?.variantNames.orEmpty().forEach { n ->
-                                    KimiPanelRow(n.replaceFirstChar { it.uppercase() }, if (n == "high" || n == "max") SChat.thinksLonger else null, prefs.variant == n) { prefs.variant = n; page = "main" }
-                                }
+                                EffortMenu(onPicked = { page = "main" }, pad = 28.dp) { if (Winter.flake) Flake(Modifier.size(26.dp)) else Moon(Modifier.size(26.dp)) }
                             }
                             "agent" -> Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
                                 // only primary agents; until the list comes from the server, Build and Plan
                                 val list = agents.filter { it.mode != "subagent" && !it.hidden }.map { it.name to it.description }
-                                    .ifEmpty { listOf("build" to SChat.buildDesc, "plan" to SChat.planDesc) }
+                                    .ifEmpty { listOf("build" to "Makes changes and runs commands", "plan" to "Reads and plans, doesn't change files") }
                                 list.forEach { (name, desc) ->
                                     KimiPanelRow(name.replaceFirstChar { it.uppercase() }, desc, prefs.agent == name) {
                                         prefs.agent = name
@@ -292,42 +339,130 @@ fun KimiModelPanel(onDismiss: () -> Unit, onMore: () -> Unit) {
                             }
                             "all" -> {
                                 var query by remember { mutableStateOf("") }
-                                PickSearch(query, { query = it }, SChat.searchModels)
+                                PickSearch(query, { query = it }, "Search models")
                                 androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 480.dp)) {
-                                    providers.forEach { p ->
+                                    providers.filter { !prefs.providerHidden(it.id) || it.id == prefs.providerId }.forEach { p ->
                                         val ms = p.models.values.filter { query.isBlank() || it.name.contains(query, true) || it.id.contains(query, true) }
                                             .sortedWith(compareByDescending<ModelInfo> { it.release_date ?: "" }.thenBy { it.name })
                                         if (ms.isNotEmpty()) {
-                                            item(key = "h-${p.id}") { Txt(p.name.ifBlank { p.id }, Modifier.padding(start = 28.dp, top = 12.dp, bottom = 4.dp), size = 14.sp, color = c.textDim) }
+                                            item(key = "h-${p.id}") { ProviderHeader(p.id, p.name.ifBlank { p.id }, Modifier.padding(start = 12.dp)) }
                                             items(ms.size, key = { p.id + "/" + ms[it].id }) { k ->
                                                 val m = ms[k]
-                                                KimiPanelRow(m.name.ifBlank { m.id }, describe(m), prefs.providerId == p.id && prefs.modelId == m.id) { pickModel(p.id, m); onDismiss() }
+                                                ModelCard(p.id, m, prefs.providerId == p.id && prefs.modelId == m.id, prefs.modelPinned(p.id, m.id), logo = false, onLong = { togglePin(p.id, m) }) { pickModel(p.id, m); dismiss() }
                                             }
+                                        }
+                                    }
+                                        item { HiddenProvidersRow() }
+                                }
+                            }
+                            else -> Box {
+                            val dim by androidx.compose.animation.core.animateFloatAsState(if (drop != null) 0.35f else 1f, tween(Mo.SMALL), label = "dim")
+                            Column(Modifier.heightIn(max = 600.dp).graphicsLayer { alpha = dim }.verticalScroll(rememberScrollState())) {
+                                if (featured.isEmpty() && pinned.isEmpty()) Txt("No connected providers yet.", Modifier.padding(24.dp), color = c.textDim)
+                                // two quiet groups when something is pinned: yours on top, then what you used lately
+                                // the providers' marks only tell models apart when there is more than one provider
+                                val logos = (pinned + featured).map { it.first }.distinct().size > 1
+                                if (pinned.isNotEmpty()) PanelLabel("Pinned")
+                                pinned.forEachIndexed { i, (pid, m) -> Box(Modifier.row(i)) {
+                                    ModelCard(pid, m, !prefs.megaArmed && prefs.providerId == pid && prefs.modelId == m.id, pinned = true, logo = logos, onLong = { togglePin(pid, m) }) { pickModel(pid, m); dismiss() }
+                                } }
+                                if (pinned.isNotEmpty() && featured.isNotEmpty()) PanelLabel("Recent")
+                                featured.forEachIndexed { i, (pid, m) -> Box(Modifier.row(pinned.size + i)) {
+                                    ModelCard(pid, m, !prefs.megaArmed && prefs.providerId == pid && prefs.modelId == m.id, pinned = false, logo = logos, onLong = { togglePin(pid, m) }) { pickModel(pid, m); dismiss() }
+                                } }
+                                // saved setups: one tap switches model, agent and permission mode together
+                                com.cl0de.app.data.Profiles.all().takeIf { it.isNotEmpty() }?.let { list ->
+                                    KimiDivider()
+                                    list.forEach { pr -> KimiPanelRow(pr.name, "Profile: " + listOf(pr.agent, pr.perm).filter { it.isNotBlank() }.joinToString(", "), !prefs.megaArmed && com.cl0de.app.data.Profiles.isCurrent(pr)) { prefs.megaArmed = false; com.cl0de.app.data.Profiles.apply(pr); dismiss() } } // i18n-ignore
+                                }
+                                if (prefs.megaEnabled) {
+                                    KimiDivider()
+                                    KimiPanelRow("Mega search  beta", "Searches the web for a long time, up to your limits", prefs.megaArmed) { prefs.megaArmed = true; dismiss() }
+                                }
+                                KimiDivider()
+                                KimiNavRow("More models", null) { page = "all" }
+                                KimiDivider()
+                                KimiNavRow("Orchestra", teamLabel()) { page = "team" }; KimiDivider()
+                                if (current != null && (current.variantNames.isNotEmpty() || current.reasoning))
+                                    KimiNavRow("Reasoning level", com.cl0de.app.data.Levels.title(prefs.variant)) { drop = "effort" }
+                                if (current != null && (current.variantNames.isNotEmpty() || current.reasoning)) KimiDivider()
+                                KimiNavRow("Mode", prefs.agent.replaceFirstChar { it.uppercase() }) { drop = "agent" }
+                            }
+                            // a tap on the dimmed list closes the choice
+                            if (drop != null) Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null) { drop = null })
+                            var shownDrop by remember { mutableStateOf("effort") }
+                            drop?.let { shownDrop = it }
+                            androidx.compose.animation.AnimatedVisibility(
+                                drop != null, Modifier.align(Alignment.BottomCenter),
+                                enter = androidx.compose.animation.slideInVertically(tween(Mo.MEDIUM, easing = Mo.Out)) { it / 3 } + androidx.compose.animation.fadeIn(tween(Mo.SMALL)),
+                                exit = androidx.compose.animation.slideOutVertically(tween(Mo.SMALL, easing = Mo.Out)) { it / 3 } + androidx.compose.animation.fadeOut(tween(Mo.TAP)),
+                            ) {
+                                val effort = shownDrop == "effort"
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.surfaceHigh)
+                                        .border(1.dp, c.border, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                                        .clickable(remember { MutableInteractionSource() }, null) {}.padding(bottom = 6.dp),
+                                ) {
+                                    // the same row, now open: a tap folds it back
+                                    Row(
+                                        Modifier.fillMaxWidth().tap(scale = 1f) { drop = null }.padding(horizontal = 28.dp, vertical = 18.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Txt(if (effort) "Reasoning level" else "Mode", Modifier.weight(1f), size = 17.sp, weight = FontWeight.Medium, maxLines = 1)
+                                        Txt(if (effort) com.cl0de.app.data.Levels.title(prefs.variant) else prefs.agent.replaceFirstChar { it.uppercase() }, size = 17.sp, color = c.textDim, maxLines = 1)
+                                        Spacer(Modifier.width(10.dp)); Ico(Ic.ChevronDown, tint = c.textDim, size = 20.dp)
+                                    }
+                                    KimiDivider()
+                                    // the choices scroll: with five levels and Auto they ran past the panel and the last
+                                    // ones (xhigh, max) were cut off
+                                    Column(Modifier.heightIn(max = if (effort) 460.dp else 300.dp).verticalScroll(rememberScrollState())) {
+                                        if (effort) {
+                                            EffortMenu(onPicked = { drop = null }, pad = 28.dp) { if (Winter.flake) Flake(Modifier.size(26.dp)) else Moon(Modifier.size(26.dp)) }
+                                        } else agentList.forEach { (name, desc) ->
+                                            KimiPanelRow(name.replaceFirstChar { it.uppercase() }, desc, prefs.agent == name) { pickAgent(name); drop = null }
                                         }
                                     }
                                 }
                             }
-                            else -> Column(Modifier.heightIn(max = 600.dp).verticalScroll(rememberScrollState())) {
-                                if (featured.isEmpty()) Txt(SChat.noProvidersYet, Modifier.padding(24.dp), color = c.textDim)
-                                featured.forEach { (pid, m) ->
-                                    val sel = prefs.providerId == pid && prefs.modelId == m.id
-                                    KimiPanelRow(m.name.ifBlank { m.id }, describe(m), sel) {
-                                        pickModel(pid, m)
-                                        onDismiss()
-                                    }
-                                }
-                                KimiDivider()
-                                KimiNavRow(SChat.moreModels, null) { page = "all" }
-                                KimiDivider()
-                                if (current != null && current.variantNames.isNotEmpty())
-                                    KimiNavRow(SChat.reasoningLevel, prefs.variant.ifBlank { SChat.standard }.replaceFirstChar { it.uppercase() }) { page = "effort" }
-                                KimiNavRow(SChat.modeLabel, prefs.agent.replaceFirstChar { it.uppercase() }) { page = "agent" }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** A quiet group label inside the panel: "Pinned", "Recent". */
+@Composable
+private fun PanelLabel(text: String) = Txt(text, Modifier.padding(start = 28.dp, end = 28.dp, top = 10.dp, bottom = 2.dp), size = 13.sp, color = Oc.c.textDim)
+
+/**
+ * A model in the panel: just its name (and the provider's mark when there are several providers). Specs and prices
+ * here only made people stop and read; the one in use sits on a soft tile with the moon, pinned ones carry a small pin.
+ * A long press pins or unpins it.
+ */
+@Composable
+internal fun ModelCard(pid: String, m: ModelInfo, selected: Boolean, pinned: Boolean, logo: Boolean = true, onLong: () -> Unit, onClick: () -> Unit) {
+    val c = Oc.c
+    val bg by androidx.compose.animation.animateColorAsState(if (selected) c.text.copy(alpha = 0.06f) else Color.Transparent, tween(Mo.SMALL, easing = Mo.Out), label = "card")
+    Row(
+        Modifier.padding(horizontal = 12.dp, vertical = 2.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(bg)
+            .tap(scale = 0.98f, onLongClick = onLong, onClick = onClick).padding(start = if (logo) 14.dp else 16.dp, end = 16.dp, top = 15.dp, bottom = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (logo) {
+            val name = Graph.catalog.provider(pid)?.name?.ifBlank { null } ?: pid
+            Monogram(pid, name, 38.dp)
+            Spacer(Modifier.width(14.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt(m.name.ifBlank { m.id }, Modifier.weight(1f, fill = false), size = 19.sp, weight = FontWeight.Medium, maxLines = 1)
+                if (pinned) { Spacer(Modifier.width(8.dp)); Ico(Ic.Pin, tint = c.textDim, size = 14.dp) }
+            }
+        }
+        if (selected) { Spacer(Modifier.width(12.dp)); if (Winter.flake) Flake(Modifier.size(24.dp)) else Moon(Modifier.size(24.dp)) }
     }
 }
 
@@ -342,13 +477,6 @@ private fun KimiBackRow(title: String, onBack: () -> Unit) {
     }
 }
 
-private fun describe(m: ModelInfo): String = buildList {
-    if (m.id.contains("free") || m.name.contains("Free", true)) add(S.free)
-    m.limit?.context?.takeIf { it > 0 }?.let { add(SChat.contextOf(if (it >= 1_000_000) "${it / 1_000_000}M" else "${it / 1000}k")) }
-    if (m.reasoning) add(SChat.thinksBeforeAnswering)
-    if (m.supportsImages) add(SChat.seesImages)
-}.joinToString(" · ").replaceFirstChar { it.uppercase() }
-
 @Composable
 private fun KimiPanelRow(title: String, sub: String?, selected: Boolean, onClick: () -> Unit) {
     val c = Oc.c
@@ -357,7 +485,7 @@ private fun KimiPanelRow(title: String, sub: String?, selected: Boolean, onClick
             Txt(title, size = 19.sp, weight = FontWeight.Medium, maxLines = 1)
             if (!sub.isNullOrBlank()) Txt(sub, Modifier.padding(top = 4.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp, maxLines = 2)
         }
-        if (selected) { Spacer(Modifier.width(12.dp)); Moon(Modifier.size(26.dp)) }
+        if (selected) { Spacer(Modifier.width(12.dp)); if (Winter.flake) Flake(Modifier.size(26.dp)) else Moon(Modifier.size(26.dp)) }
     }
 }
 
@@ -375,12 +503,57 @@ private fun Moon(modifier: Modifier) {
     }
 }
 
+/**
+ * The selected mark in winter: the moon's twin as a snowflake, turning a full 360° in 3D round its upright axis
+ * like a coin, not flat on the screen, one way and then back. It has thickness (a dark back face shows beside the front as it turns), and
+ * the front is lit like the moon: a light part and a dark part, the edge between them sweeping across as it turns.
+ */
+@Composable
+private fun Flake(modifier: Modifier) {
+    // a full turn one way, a breath, then a full turn back, easing in and out like a hand turning it
+    val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "flake").animateFloat(
+        0f, (Math.PI * 2).toFloat(),
+        androidx.compose.animation.core.infiniteRepeatable(tween(3600, delayMillis = 700, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "turn",
+    )
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        val o = center
+        val shape = androidx.compose.ui.graphics.Path()
+        for (i in 0 until 6) {
+            val a = -Math.PI / 2 + i * Math.PI / 3
+            fun at(d: Float) = Offset(o.x + kotlin.math.cos(a).toFloat() * d, o.y + kotlin.math.sin(a).toFloat() * d)
+            val tip = at(r * 0.84f); shape.moveTo(o.x, o.y); shape.lineTo(tip.x, tip.y)
+            val f = at(r * 0.52f)
+            for (side in listOf(-1, 1)) {
+                val t = Offset(f.x + kotlin.math.cos(a + side * Math.PI / 4).toFloat() * r * 0.3f, f.y + kotlin.math.sin(a + side * Math.PI / 4).toFloat() * r * 0.3f)
+                shape.moveTo(f.x, f.y); shape.lineTo(t.x, t.y)
+            }
+        }
+        val arm = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.24f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        val cosA = kotlin.math.cos(turn); val sinA = kotlin.math.sin(turn)
+        val squeeze = kotlin.math.abs(cosA).coerceAtLeast(0.07f)
+        val thick = r * 0.2f
+        val dark = Color(0xFF3A3A3A); val light = Color(0xFFD8D8D8)
+        fun flake(col: Color) { drawPath(shape, col, style = arm); drawCircle(col, r * 0.19f, o) }
+        // the back face, pushed aside by the turn: the flake's edge seen in depth
+        withTransform({ translate(left = sinA * thick); scale(squeeze, 1f, o) }) { flake(Color(0xFF242424)) }
+        withTransform({ scale(squeeze, 1f, o) }) {
+            flake(dark)
+            // the moon's light on the front face: lit from the terminator to the right, which sweeps as it turns
+            val edge = o.x - r + r * 2f * ((1f - cosA * (if (cosA >= 0) 1f else -1f) * 0.6f - sinA * 0.4f) / 2f).coerceIn(0f, 1f)
+            clipRect(left = edge) { flake(light) }
+        }
+    }
+}
+
 @Composable
 private fun KimiNavRow(title: String, value: String?, onClick: () -> Unit) {
     val c = Oc.c
     Row(Modifier.fillMaxWidth().tap(scale = 1f, onClick = onClick).padding(horizontal = 28.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Txt(title, Modifier.weight(1f), size = 19.sp, weight = FontWeight.Medium, maxLines = 1)
-        if (value != null) { Txt(value, size = 18.sp, color = c.textDim, maxLines = 1); Spacer(Modifier.width(10.dp)) }
+        // a gap the long Russian titles ("Уровень рассуждений") used to run into the value without
+        if (value != null) { Spacer(Modifier.width(14.dp)); Txt(value, size = 18.sp, color = c.textDim, maxLines = 1); Spacer(Modifier.width(10.dp)) }
         Ico(Ic.ChevronRight, tint = c.textDim, size = 22.dp)
     }
 }
@@ -388,70 +561,6 @@ private fun KimiNavRow(title: String, value: String?, onClick: () -> Unit) {
 @Composable
 private fun KimiDivider() = Box(Modifier.padding(horizontal = 28.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(Oc.c.text.copy(alpha = 0.1f)))
 
-// ---------- "+" sheet: tiles and sections ----------
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun KimiAddSheet(
-    nav: Nav,
-    onDismiss: () -> Unit,
-    onCamera: () -> Unit,
-    onPhotos: () -> Unit,
-    onFiles: () -> Unit,
-    onVoice: (() -> Unit)?,
-) {
-    val c = Oc.c
-    val prefs = Graph.prefs
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    fun close(after: () -> Unit) { scope.launch { state.hide() }.invokeOnCompletion { onDismiss(); after() } }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = c.surfaceHigh, shape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp), dragHandle = null) {
-        Column(Modifier.navigationBarsPadding().padding(top = 26.dp, bottom = 16.dp)) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KimiTile(SChat.camera, Ic.Camera) { onDismiss(); onCamera() }
-                KimiTile(SChat.photos, Ic.Image) { onDismiss(); onPhotos() }
-                KimiTile(SChat.localFile, Ic.FileUp) { onDismiss(); onFiles() }
-                if (onVoice != null) KimiTile(SChat.callLabel, Ic.Phone) { onDismiss(); onVoice() }
-                KimiTile(SChat.devices, Ic.Laptop) { close { nav.push(Route.Code) } }
-            }
-            Spacer(Modifier.height(18.dp))
-            KimiSheetRow(Ic.Puzzle, SChat.connectors, SChat.connectAppsDesc) { close { nav.push(Route.Connectors) } }
-            KimiSheetRow(Ic.Scroll, "Skills", SChat.reuseSkillsDesc) { close { nav.push(Route.Skills) } }
-            KimiSheetRow(Ic.Clock2, SChat.scheduled, SChat.scheduledDesc) { close { nav.root(Route.Scheduled) } }
-            KimiSheetRow(Ic.Shield, SChat.permissions, mapOf("ask" to SChat.asksBeforeEvery, "edits" to SChat.editsFreelyAsks, "auto" to SChat.runsEverything)[prefs.permissionMode] ?: "") { close { nav.push(Route.PermissionsCfg) } }
-        }
-    }
-}
-
-@Composable
-private fun KimiTile(label: String, icon: ImageVector, onClick: () -> Unit) {
-    val c = Oc.c
-    Column(
-        Modifier.size(112.dp).clip(RoundedCornerShape(28.dp)).background(c.text.copy(alpha = 0.07f)).tap(scale = 0.96f, onClick = onClick).padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Ico(icon, size = 26.dp)
-        Spacer(Modifier.height(10.dp))
-        Txt(label, size = 16.sp, align = TextAlign.Center, maxLines = 2, lineHeight = 20.sp)
-    }
-}
-
-@Composable
-private fun KimiSheetRow(icon: ImageVector, title: String, sub: String, onClick: () -> Unit) {
-    val c = Oc.c
-    Row(Modifier.fillMaxWidth().tap(scale = 1f, onClick = onClick).padding(horizontal = 26.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Ico(icon, tint = c.text, size = 24.dp)
-        Spacer(Modifier.width(20.dp))
-        Column(Modifier.weight(1f)) {
-            Txt(title, size = 18.sp, weight = FontWeight.SemiBold)
-            Txt(sub, Modifier.padding(top = 3.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp)
-        }
-        Spacer(Modifier.width(10.dp))
-        Ico(Ic.ChevronRight, tint = c.textDim, size = 20.dp)
-    }
-}
-
-/** Kimi's empty home screen: the ball, a greeting by name and a blue pill under it. */
 @Composable
 fun KimiHero(code: Boolean, typing: Boolean = false, onMore: () -> Unit) {
     val c = Oc.c
@@ -462,14 +571,163 @@ fun KimiHero(code: Boolean, typing: Boolean = false, onMore: () -> Unit) {
         Spacer(Modifier.height(22.dp))
         // Cl0de: a new greeting every time
         val cloud = Oc.look.id == "cloud"
-        val hello = remember(code, cloud) { if (cloud) Greetings.pick(name, code) else null }
+        val keep = LocalSettled.current
+        val hello = remember(code, cloud) { if (cloud) Greetings.pick(name, code, keep) else null }
         Txt(
-            hello ?: ((if (name.isBlank()) SChat.hiPlain else SChat.hiName(name)) + "\n" + (if (code) SChat.whatBuilding else SChat.whatDoToday)),
+            hello ?: (com.cl0de.app.data.I18n.t(if (name.isBlank()) "Hi." else "Hi, $name.") + "\n" + com.cl0de.app.data.I18n.t(if (code) "What are we building today?" else "What shall we do today?")),
             size = 25.sp, weight = FontWeight.SemiBold, align = TextAlign.Center, lineHeight = 34.sp,
         )
         Spacer(Modifier.height(18.dp))
         if (Oc.look.id != "cloud") Box(Modifier.clip(CircleShape).background(c.surfaceHigh.copy(alpha = 0.7f)).tap(scale = 0.96f, onClick = onMore).padding(horizontal = 18.dp, vertical = 10.dp)) {
-            Txt(SChat.moreModels, size = 16.sp, color = c.accent, weight = FontWeight.Medium)
+            Txt("More models", size = 16.sp, color = c.accent, weight = FontWeight.Medium)
         }
     }
 }
+
+/**
+ * "Add to session" in the Cl0de and Kimi looks: the same floating panel as the model picker, only
+ * rising from the input instead of dropping from the top bar, with the same pages sliding in and out.
+ */
+@Composable
+fun KimiAddPanel(
+    onDismiss: () -> Unit,
+    sessionId: String?,
+    nav: Nav,
+    onCamera: () -> Unit,
+    onPhotos: () -> Unit,
+    onFiles: () -> Unit,
+    onVoice: (() -> Unit)?,
+    /** Opened from the + menu's More: what that menu already has (attach, Connectors, Skills) isn't repeated. */
+    fromMenu: Boolean = false,
+) {
+    val c = Oc.c
+    val prefs = Graph.prefs
+    val scope = rememberCoroutineScope()
+    var page by remember { mutableStateOf("main") }
+    val agents by Graph.catalog.agents.collectAsState()
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
+    var memHere by remember { mutableStateOf(prefs.memoryOn(sessionId)) }
+    fun go(to: () -> Unit) { onDismiss(); to() }
+    val permLabel = mapOf("ask" to "Ask", "edits" to "Auto-edit", "auto" to "Auto")
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth()
+                    .graphicsLayer { alpha = enter.value; translationY = (1 - enter.value) * 24.dp.toPx(); scaleY = 0.96f + 0.04f * enter.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
+                    .clip(RoundedCornerShape(32.dp)).background(c.surfaceHigh).border(1.dp, c.border, RoundedCornerShape(32.dp))
+                    .clickable(remember { MutableInteractionSource() }, null) {}
+                    .animateContentSize(tween(240, easing = FastOutSlowInEasing))
+                    .padding(vertical = 10.dp),
+            ) {
+                androidx.compose.animation.AnimatedContent(page, label = "add", transitionSpec = {
+                    val dir = if (targetState != "main") 1 else -1
+                    (androidx.compose.animation.slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 * dir } + androidx.compose.animation.fadeIn(tween(200))) togetherWith
+                        (androidx.compose.animation.slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 3 * dir } + androidx.compose.animation.fadeOut(tween(140)))
+                }) { pg ->
+                    Column(Modifier.heightIn(max = 620.dp).verticalScroll(rememberScrollState())) {
+                        when (pg) {
+                            "perm" -> {
+                                KimiBackRow("Permission") { page = "main" }
+                                listOf(
+                                    Triple("ask", "Ask", "Confirm every file edit and command"),
+                                    Triple("edits", "Auto-edit", "Edit files freely, ask before commands and web"),
+                                    Triple("auto", "Auto", "Run everything without asking"),
+                                ).forEach { (k, l, d) ->
+                                    KimiPanelRow(l, d, prefs.permissionMode == k) {
+                                        prefs.permissionMode = k
+                                        if (sessionId != null) scope.launch {
+                                            runCatching {
+                                                Graph.api.setSessionPermission(sessionId, Graph.chats.session(sessionId)?.directory,
+                                                    Graph.chats.permissionRules(k, sessionId) ?: kotlinx.serialization.json.JsonArray(emptyList()))
+                                            }
+                                        }
+                                        page = "main"
+                                    }
+                                }
+                            }
+                            "agent" -> {
+                                KimiBackRow("Agent") { page = "main" }
+                                agents.filter { it.mode != "subagent" && !it.hidden }.ifEmpty { agents }.forEach { a ->
+                                    KimiPanelRow(a.name.replaceFirstChar { it.uppercase() }, a.description, prefs.agent == a.name) { prefs.agent = a.name; page = "main" }
+                                }
+                            }
+                            else -> {
+                                // what to attach: three round buttons, like the input's own (the + menu already has them)
+                                if (!fromMenu) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        AddTile("Camera", Ic.Camera, Modifier.weight(1f)) { go(onCamera) }
+                                        AddTile("Photos", Ic.Image, Modifier.weight(1f)) { go(onPhotos) }
+                                        AddTile("Files", Ic.FileUp, Modifier.weight(1f)) { go(onFiles) }
+                                    }
+                                    KimiDivider()
+                                }
+                                // no Agent and Plan mode rows: build and plan switch from the top of the chat
+                                KimiNavRow("Permission", permLabel[prefs.permissionMode]) { page = "perm" }
+                                KimiDivider()
+                                KimiNavRow("Orchestra", teamLabel()) { go { nav.push(Route.Team) } }
+                                if (!fromMenu) {
+                                    KimiNavRow("Connectors", null) { go { nav.push(Route.Connectors) } }
+                                    KimiNavRow("Skills", null) { go { nav.push(Route.Skills) } }
+                                }
+                                KimiNavRow("Scheduled", null) { go { nav.root(Route.Scheduled) } }
+                                KimiNavRow("Devices", null) { go { nav.push(Route.Code) } }
+                                if (onVoice != null) KimiNavRow("Call", null) { go(onVoice) }
+                                KimiDivider()
+                                KimiToggleRow("Memory", prefs.memoryEnabled) { prefs.memoryEnabled = it; memHere = prefs.memoryOn(sessionId); com.cl0de.app.data.Memory.sync() }
+                                if (sessionId != null && prefs.memoryEnabled) KimiToggleRow("Memory in this chat", memHere) { memHere = it; Graph.chats.setChatMemory(sessionId, it) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddTile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    val c = Oc.c
+    Column(
+        modifier.clip(RoundedCornerShape(24.dp)).background(c.text.copy(alpha = 0.06f)).tap(scale = 0.95f, onClick = onClick).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(c.text.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) { Ico(icon, size = 24.dp) }
+        Spacer(Modifier.height(8.dp))
+        Txt(label, size = 16.sp)
+    }
+}
+
+@Composable
+private fun KimiToggleRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().tap(scale = 1f) { onChange(!on) }.padding(horizontal = 28.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Txt(title, Modifier.weight(1f), size = 19.sp, weight = FontWeight.Medium, maxLines = 1)
+        OcSwitch(on, onChange)
+    }
+}
+
+/** Three things to ask, under the greeting of a new chat; a different three every time. Tapping one puts it in the input. */
+@Composable
+fun AskIdeas(code: Boolean, onPick: (String) -> Unit) {
+    val c = Oc.c
+    val ideas = remember(code) { (if (code) CODE_IDEAS else CHAT_IDEAS).shuffled().take(3) }
+    Column(Modifier.padding(horizontal = 32.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ideas.forEach { t ->
+            Box(Modifier.clip(RoundedCornerShape(18.dp)).background(c.text.copy(alpha = 0.06f).compositeOver(c.bg)).tap(scale = 0.97f) { onPick(t) }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Txt(t, size = 15.sp, color = c.textDim, maxLines = 1)
+            }
+        }
+    }
+}
+
+private val CHAT_IDEAS = listOf(
+    "Plan my week from a messy list", "Explain something like I'm new to it", "Write a short message for me",
+    "Help me choose between two options", "Sum up a long text I paste", "Make a packing list for a trip",
+    "Turn my notes into a clear plan", "Ask me questions to find a gift idea",
+)
+
+private val CODE_IDEAS = listOf(
+    "Make a small web page with a button", "Find and fix a bug in my project", "Explain what this repo does",
+    "Write a script that renames my photos", "Add tests to a file", "Set up a new project for me",
+    "Make a tiny game I can play here", "Clean up messy code without changing it",
+)

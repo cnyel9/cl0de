@@ -25,7 +25,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.SMisc
 import com.cl0de.app.ui.components.OcSheet
 import com.cl0de.app.ui.components.Txt
 import com.cl0de.app.ui.theme.AppIcon
@@ -37,13 +36,13 @@ import com.cl0de.app.ui.theme.Oc
 fun IconPickerSheet(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val c = Oc.c
-    OcSheet(onDismiss, SMisc.appIcon, skipHalf = false) {
+    OcSheet(onDismiss, "App icon", skipHalf = false) {
         LazyVerticalGrid(
             GridCells.Fixed(3), Modifier.padding(horizontal = 12.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(AppIcons.all, key = { it.id }) { icon ->
-                val sel = Graph.prefs.appIcon == icon.id
+                val sel = AppIcons.current(Graph.prefs.appIcon) == icon.id
                 Column(
                     Modifier.fillMaxWidth().clip(Oc.round(20.dp))
                         .clickable { Graph.prefs.appIcon = icon.id; AppIcons.apply(ctx, icon.id) }.padding(vertical = 8.dp),
@@ -58,6 +57,6 @@ fun IconPickerSheet(onDismiss: () -> Unit) {
                 }
             }
         }
-        Txt(SMisc.iconRefreshNote, size = 13.sp, color = c.textDim, modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp))
+        Txt("The launcher may take a few seconds to refresh the icon.", size = 13.sp, color = c.textDim, modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp))
     }
 }

@@ -33,7 +33,7 @@ object Backup {
     private const val PREFS_FILE = "/root/.ocmobile-prefs.json"
     private const val TMP = "/tmp/ocmobile-backup.tgz"
     /** Heavy and recoverable things are left out. */
-    private val EXCLUDE = listOf("root/.cache", "root/.npm", "root/.bun/install/cache", "root/.local/share/opencode/log", "root/.local/share/opencode/bin", "root/outbox/opencode-backup-*", "*/node_modules", "opt/deep")
+    private val EXCLUDE = listOf("root/.cache", "root/.npm", "root/.bun/install/cache", "root/.local/share/opencode/log", "root/.local/share/opencode/bin", "root/.local/share/opencode/snapshot", "root/outbox/opencode-backup-*", "*/node_modules", "opt/deep", "root/models")
 
     sealed interface State {
         data object Idle : State
@@ -61,14 +61,23 @@ object Backup {
     /** The server is stopped while archiving: the chat database is SQLite and can't be copied live. */
     private suspend fun <T> withServerStopped(block: suspend () -> T): T {
         val rt = Graph.runtime
-        rt.stopServer()
-        // the old server loop must finish completely, otherwise it writes "stopped" over the new start
-        kotlinx.coroutines.withTimeoutOrNull(20_000) { while (rt.serverAlive) delay(200) }
-        delay(800)
-        try { return block() } finally { rt.startServer() }
+        // from the stop on: cancelled while it waited here, the server stayed off
+        try {
+            rt.stopServer()
+            // the old server loop must finish completely, otherwise it writes "stopped" over the new start
+            kotlinx.coroutines.withTimeoutOrNull(20_000) { while (rt.serverAlive) delay(200) }
+            delay(800)
+            return block()
+        } finally { rt.startServer() }
     }
 
+    private var exportJob: kotlinx.coroutines.Job? = null
+
+    /** "Cancel" while it packs: tar is killed, the half-made archive goes and the server starts again. */
+    fun cancelExport() { exportJob?.cancel() }
+
     suspend fun export(ctx: Context) = withContext(Dispatchers.IO) {
+        exportJob = coroutineContext[kotlinx.coroutines.Job]
         try {
             state.value = State.Working("Stopping the server")
             val out = withServerStopped {
@@ -78,7 +87,7 @@ object Backup {
                 val log = StringBuilder()
                 val rc = Graph.runtime.runGuest(listOf("/bin/bash", "-lc", "rm -f $TMP; tar -czf $TMP $ex -C / root"), timeoutSec = 1800) { log.appendLine(it) }
                 // tar returns 1 if a file changed on the fly; the archive is still fine
-                if (rc != 0 && rc != 1) error("tar failed: " + log.lines().takeLast(3).joinToString(" "))
+                if (rc != 0 && rc != 1) error("tar failed: " + log.lines().takeLast(3).joinToString(" ")) // i18n-ignore
                 Graph.paths.host(TMP)
             }
             state.value = State.Working("Saving to Downloads")
@@ -98,10 +107,13 @@ object Backup {
             }
             out.delete()
             Graph.paths.host(PREFS_FILE).delete()
-            state.value = State.Saved("Downloads/OpenCode/$name", size)
+            state.value = State.Saved("Downloads/OpenCode/$name", size) // i18n-ignore
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            runCatching { Graph.paths.host(TMP).delete(); Graph.paths.host(PREFS_FILE).delete() }
+            state.value = State.Idle
         } catch (e: Exception) {
             state.value = State.Failed(e.message ?: "Backup failed")
-        }
+        } finally { exportJob = null }
     }
 
     /** Restore: needs Ubuntu installed. Afterwards the app restarts to pick up the settings. */

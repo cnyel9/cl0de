@@ -1,5 +1,7 @@
 package com.cl0de.app.ui.screens
 
+import com.cl0de.app.ui.theme.Mo
+
 import com.cl0de.app.ui.theme.screenBackdrop
 import android.Manifest
 import android.content.Intent
@@ -63,17 +65,14 @@ import androidx.core.content.ContextCompat
 import com.cl0de.app.Graph
 import com.cl0de.app.data.CHAT_DIR
 import com.cl0de.app.data.SVoice
-import com.cl0de.app.data.SMisc
 import com.cl0de.app.ui.components.Ico
 import com.cl0de.app.ui.components.Txt
 import com.cl0de.app.ui.components.tap
 import com.cl0de.app.ui.theme.Ic
 import com.cl0de.app.ui.theme.Oc
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.math.PI
@@ -88,7 +87,7 @@ private enum class Talk { Idle, Listening, Thinking, Speaking }
  * [sessionId] = null: a new chat is created with the first phrase; [onClose] gets the chat id if one appeared.
  */
 @Composable
-fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
+fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?) -> Unit) {
     val c = Oc.c
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -99,23 +98,22 @@ fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
     var caption by remember { mutableStateOf("") }
     var level by remember { mutableFloatStateOf(0f) }
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; if (!it) caption = SMisc.micNeededToTalk }
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; if (!it) caption = "Microphone access is needed to talk" }
 
     val recognizer = remember { if (SpeechRecognizer.isRecognitionAvailable(ctx)) SpeechRecognizer.createSpeechRecognizer(ctx) else null }
-    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
-    /** True when the device has no working text-to-speech engine or voice data: replies stay silent. */
-    var ttsMissing by remember { mutableStateOf(false) }
-    var listenNext by remember { mutableStateOf<() -> Unit>({}) }
-
-    // Offline listening (sherpa-onnx Whisper) for devices with no system recognition service.
     val offlineRec = remember { com.cl0de.app.data.OfflineRecorder() }
     val offlineChunks = remember { mutableListOf<FloatArray>() }
+    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
+    var listenNext by remember { mutableStateOf<() -> Unit>({}) }
+    // in the cloud look the voice is the cloud's: a little higher
+    val cloud = Oc.look.id == "cloud" || forceCloud
 
     fun speak(text: String) {
         val t = tts
-        if (!speaker || t == null || ttsMissing || text.isBlank()) { talk = Talk.Idle; listenNext(); return }
-        val clean = text.replace(Regex("```[\\s\\S]*?```"), " code omitted. ").replace(Regex("[`*#>_|\\[\\]]"), "").replace(Regex("\\((/|https?://)[^)]*\\)"), "").take(2500)
-        t.language = com.cl0de.app.data.Speech.ttsLocale(clean)
+        if (!speaker || t == null || text.isBlank()) { talk = Talk.Idle; listenNext(); return }
+        val clean = text.replace(Regex("```[\\s\\S]*?```"), " code omitted. ").replace(Regex("[`*#>_|\\[\\]]"), "").replace(Regex("\\((/|https?://)[^)]*\\)"), "").take(2500) // i18n-ignore
+        // the mascot speaks only a touch higher: raising the pitch more made any voice sound synthetic
+        com.cl0de.app.data.Speech.applyVoice(t, clean, pitch = if (cloud) 1.06f else 1f)
         talk = Talk.Speaking
         t.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "voice")
     }
@@ -140,7 +138,7 @@ fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
                 caption = answer
                 speak(answer)
             } catch (e: Exception) {
-                caption = e.message ?: SMisc.somethingWentWrong
+                caption = e.message ?: "Something went wrong"
                 talk = Talk.Idle
             }
         }
@@ -155,7 +153,7 @@ fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
         )
     }
 
-    /** Ring tap while listening offline: stop recording, transcribe, then treat it like a heard phrase. */
+    /** Orb tap while listening offline: stop recording, transcribe, then treat it like a heard phrase. */
     fun stopOfflineListen() {
         offlineRec.stop()
         level = 0f
@@ -175,7 +173,9 @@ fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
         caption = SVoice.transcribing
         scope.launch {
             val text = runCatching {
-                withContext(Dispatchers.Default) { com.cl0de.app.data.OfflineSpeech.transcribe(ctx, all, com.cl0de.app.data.OfflineSpeech.whisperLang()) }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.cl0de.app.data.OfflineSpeech.transcribe(ctx, all, com.cl0de.app.data.OfflineSpeech.whisperLang())
+                }
             }.getOrDefault("")
             if (text.isBlank()) { caption = ""; startOfflineListen() } else ask(text)
         }
@@ -187,7 +187,7 @@ fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
         val r = recognizer ?: run {
             // No system recognition service on this device: the offline Whisper engine is the way in.
             if (com.cl0de.app.data.OfflineSpeech.isReady(ctx)) startOfflineListen()
-            else caption = SMisc.speechNotAvailable
+            else caption = "Speech recognition is not available on this device"
             return
         }
         talk = Talk.Listening; caption = ""
@@ -215,32 +215,19 @@ fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
         })
         r.startListening(com.cl0de.app.data.Speech.recognizerIntent())
     }
-
     listenNext = { listen() }
 
     DisposableEffect(Unit) {
         tts = TextToSpeech(ctx.applicationContext) { st ->
-            if (st == TextToSpeech.SUCCESS) {
-                // An engine object can exist while no engine or voice data is actually installed:
-                // detect that once and say so plainly instead of failing silently on every reply.
-                val avail = runCatching { tts?.setLanguage(com.cl0de.app.data.Speech.ttsLocale("test")) }.getOrNull()
-                if (avail == TextToSpeech.LANG_MISSING_DATA || avail == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    ttsMissing = true
-                    Graph.chats.toasts.tryEmit(SVoice.ttsMissing)
-                }
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) {}
-                    override fun onDone(id: String?) { scope.launch { if (talk == Talk.Speaking) { talk = Talk.Idle; listen() } } }
-                    @Deprecated("api") override fun onError(id: String?) { scope.launch { talk = Talk.Idle; listen() } }
-                })
-            } else {
-                ttsMissing = true
-                Graph.chats.toasts.tryEmit(SVoice.ttsMissing)
-            }
+            if (st == TextToSpeech.SUCCESS) tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { scope.launch { if (talk == Talk.Speaking) { talk = Talk.Idle; listen() } } }
+                @Deprecated("api") override fun onError(id: String?) { scope.launch { talk = Talk.Idle; listen() } }
+            })
         }
         onDispose {
-            recognizer?.destroy()
             offlineRec.stop()
+            recognizer?.destroy()
             tts?.stop(); tts?.shutdown()
         }
     }
@@ -252,7 +239,9 @@ fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
         Box(Modifier.fillMaxSize().screenBackdrop("VoiceMode1")) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.weight(1f))
-                VoiceRing(talk, level, Modifier.size(220.dp).tap(scale = 0.97f) {
+                // one ink shape that listens, thinks and talks: its edge moves with your voice, it turns slowly
+                // while the agent works and swells with the reply (it was the mascot inside a ring of rays)
+                VoiceOrb(talk, level, Modifier.size(260.dp).tap(scale = 0.97f) {
                     when (talk) {
                         Talk.Speaking -> { tts?.stop(); talk = Talk.Idle; listen() } // interrupt, like in Claude
                         Talk.Idle -> listen()
@@ -261,13 +250,13 @@ fun VoiceMode(sessionId: String?, onClose: (String?) -> Unit) {
                     }
                 })
                 Spacer(Modifier.height(28.dp))
-                AnimatedContent(talk, label = "talk", transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(80)) }) { t ->
+                AnimatedContent(talk, label = "talk", transitionSpec = { fadeIn(tween(Mo.SMALL, easing = Mo.Out)) togetherWith fadeOut(tween(Mo.TAP, easing = Mo.Out)) }) { t ->
                     Txt(
                         when (t) {
-                            Talk.Idle -> if (session == null) SMisc.letsTalk + Graph.prefs.userName.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty() else SMisc.tapToTalk
-                            Talk.Listening -> SMisc.listening
-                            Talk.Thinking -> SMisc.thinking
-                            Talk.Speaking -> SMisc.tapToInterrupt
+                            Talk.Idle -> if (session == null) "Let's talk" + Graph.prefs.userName.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty() else "Tap to talk"
+                            Talk.Listening -> "Listening…"
+                            Talk.Thinking -> "Thinking…"
+                            Talk.Speaking -> "Tap to interrupt"
                         },
                         size = 24.sp, family = Oc.heading,
                     )
@@ -306,39 +295,39 @@ private fun RoundBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, fill
 }
 
 /**
- * A ring of rays, no glow, only lines. Listening: rays stretch with the voice volume;
- * thinking: a light wave runs around; speaking: the ring gently "breathes" in waves.
+ * A flat ink shape, no glow and no rays. Idle it barely breathes; listening, its edge ripples with the voice;
+ * thinking, it draws in a little and turns, slightly oval; speaking, it swells and settles with the reply.
+ * Every change eases over, so moving between states never jumps.
  */
 @Composable
-private fun VoiceRing(talk: Talk, level: Float, modifier: Modifier) {
+private fun VoiceOrb(talk: Talk, level: Float, modifier: Modifier) {
     val c = Oc.c
-    val t = rememberInfiniteTransition(label = "ring")
-    val ph by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "ph")
-    val lv by animateFloatAsState(level, tween(90), label = "lv")
-    val accent = if (Oc.edition == "claude" || Oc.edition == "notebook") c.accent else c.link
+    val t = rememberInfiniteTransition(label = "orb")
+    val ph by t.animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "ph")
+    val lv by animateFloatAsState(level, tween(Mo.TAP, easing = Mo.Out), label = "lv")
+    val radius by animateFloatAsState(when (talk) { Talk.Thinking -> 0.27f; Talk.Speaking -> 0.32f; else -> 0.3f }, tween(Mo.SCREEN, easing = Mo.Out), label = "r")
+    val ripple by animateFloatAsState(if (talk == Talk.Listening) 1f else 0f, tween(Mo.MEDIUM, easing = Mo.Out), label = "ripple")
+    val oval by animateFloatAsState(if (talk == Talk.Thinking) 1f else 0f, tween(Mo.SCREEN, easing = Mo.Out), label = "oval")
+    val speak by animateFloatAsState(if (talk == Talk.Speaking) 1f else 0f, tween(Mo.MEDIUM, easing = Mo.Out), label = "speak")
+    val ink = if (talk == Talk.Idle) c.text.copy(alpha = 0.85f) else c.text
     Canvas(modifier) {
-        val n = 56
         val cx = size.width / 2; val cy = size.height / 2
-        val r0 = size.minDimension * 0.26f
-        val maxLen = size.minDimension * 0.22f
-        for (i in 0 until n) {
+        val p = ph * 2 * PI
+        // speech has a rhythm of its own: two slow waves give a believable rise and fall
+        val swell = speak * 0.06f * ((sin(p * 5).toFloat() + sin(p * 3.3).toFloat() + 2f) / 4f)
+        val base = size.minDimension * (radius + swell + 0.008f * sin(p * 2).toFloat())
+        val path = androidx.compose.ui.graphics.Path()
+        val n = 120
+        for (i in 0..n) {
             val a = i * 2 * PI / n
-            val wave = sin(a * 3 + ph * 2 * PI).toFloat()
-            val k = when (talk) {
-                Talk.Idle -> 0.18f + 0.04f * wave
-                Talk.Listening -> 0.16f + lv * (0.55f + 0.45f * ((sin(a * 5 - ph * 4 * PI).toFloat() + 1f) / 2f))
-                Talk.Thinking -> 0.14f + 0.3f * ((cos(a - ph * 2 * PI).toFloat() + 1f) / 2f).let { it * it * it }
-                Talk.Speaking -> 0.22f + 0.3f * ((sin(a * 4 + ph * 6 * PI).toFloat() + 1f) / 2f) * ((sin(ph * 10 * PI).toFloat() + 1.4f) / 2.4f)
-            }
-            val len = maxLen * k
-            val from = Offset(cx + cos(a).toFloat() * r0, cy + sin(a).toFloat() * r0)
-            val to = Offset(cx + cos(a).toFloat() * (r0 + len), cy + sin(a).toFloat() * (r0 + len))
-            val col = when (talk) {
-                Talk.Thinking -> accent.copy(alpha = 0.35f + 0.65f * ((cos(a - ph * 2 * PI).toFloat() + 1f) / 2f))
-                Talk.Idle -> c.textDim
-                else -> accent
-            }
-            drawLine(col, from, to, size.minDimension * 0.014f, StrokeCap.Round)
+            val edge = ripple * (0.02f + lv * 0.11f) * (0.6f * sin(a * 3 + p * 3).toFloat() + 0.4f * sin(a * 5 - p * 4).toFloat()) +
+                oval * 0.05f * cos(2 * (a - p)).toFloat() +
+                speak * 0.025f * sin(a * 4 + p * 6).toFloat()
+            val r = base * (1f + edge)
+            val x = cx + cos(a).toFloat() * r; val y = cy + sin(a).toFloat() * r
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
+        path.close()
+        drawPath(path, ink)
     }
 }

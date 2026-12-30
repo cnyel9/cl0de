@@ -8,6 +8,7 @@ sealed interface Route {
     data object NewCode : Route
     data object Memory : Route
     data object Edition : Route
+    data object Winter : Route
     data object Login : Route
     data class ConsoleLogin(val method: String) : Route
     data class Connect(val providerId: String) : Route
@@ -21,6 +22,7 @@ sealed interface Route {
     data object Profile : Route
     data object Providers : Route
     data object Models : Route
+    data object OfflineModels : Route
     data object PermissionsCfg : Route
     data object Connectors : Route
     data object Agents : Route
@@ -31,15 +33,25 @@ sealed interface Route {
     data object ConfigEditor : Route
     data object About : Route
     data object Capabilities : Route
-    data object OfflineModels : Route
+    data object Instructions : Route
     data object OcSettings : Route
     data object Appearance : Route
+    data object SideMenu : Route
     data object PhoneTools : Route
     data object GitHub : Route
     data object Backup : Route
     data object Team : Route
+    data object Integrations : Route
+    data object Widgets : Route
     data object Mascot : Route
+    data object Reflect : Route
     data object MascotSettings : Route
+    data object MegaSettings : Route
+    data object Layout : Route
+    data object Storage : Route
+    data object Terminal : Route
+    /** The local Ubuntu's files, from [path] (a path inside Ubuntu). */
+    data class Files(val path: String) : Route
     data class Preview(val url: String, val sessionId: String?) : Route
 }
 
@@ -48,8 +60,14 @@ class Nav {
     val stack = mutableStateListOf<Route>(Route.Home)
     init { NavMemory.restore()?.let { stack.clear(); stack.addAll(it) } }
     val current get() = stack.last()
-    /** 1 is forward, -1 back, 0 a root change: the screen animation depends on it. */
+    /** 1 is forward, -1 back, 0 a root change, 2 a plain switch, 3 none (already swiped away): the screen animation depends on it. */
     var direction = 0
+    val previous: Route? get() = stack.getOrNull(stack.lastIndex - 1)
+    /** The screen was swiped away from the left edge: go back without another animation. */
+    fun popAfterSwipe() {
+        if (stack.size > 1) { direction = 3; stack.removeAt(stack.lastIndex); NavMemory.save(stack) }
+        else if (current != Route.Home) { direction = 3; stack.clear(); stack.add(Route.Home); NavMemory.save(stack) }
+    }
     fun push(r: Route) { if (current != r) { direction = 1; stack.add(r) }; NavMemory.save(stack) }
     fun pop(): Boolean {
         if (stack.size > 1) { direction = -1; stack.removeAt(stack.lastIndex); NavMemory.save(stack); return true }
@@ -77,6 +95,7 @@ object NavMemory {
         Route.NewCode,
         Route.Memory,
         Route.Edition,
+        Route.Reflect,
         Route.Login,
         Route.Code,
         Route.Artifacts,
@@ -88,29 +107,45 @@ object NavMemory {
         Route.Profile,
         Route.Providers,
         Route.Models,
+        Route.OfflineModels,
         Route.PermissionsCfg,
         Route.Connectors,
         Route.Agents,
         Route.Skills,
+        Route.Widgets,
         Route.Server,
         Route.ConfigEditor,
         Route.About,
         Route.Capabilities,
-        Route.OfflineModels,
+        Route.Instructions,
         Route.OcSettings,
         Route.Appearance,
+        Route.SideMenu,
         Route.PhoneTools,
         Route.GitHub,
         Route.Backup,
         Route.Team,
         Route.Mascot,
         Route.MascotSettings,
+        Route.MegaSettings,
+        Route.Integrations,
+        Route.Layout,
+        Route.Storage,
+        Route.Terminal,
         ).associateBy { it.toString() }
     }
 
     fun save(stack: List<Route>) {
         // an anonymous chat isn't remembered: it's deleted as soon as you leave it
-        val parts = stack.mapNotNull { r -> if (r is Route.Chat) ("Chat:" + r.id).takeUnless { com.cl0de.app.Graph.chats.isIncognito(r.id) } else r.toString().takeIf { it in objects } }
+        val parts = stack.mapNotNull { r ->
+            when (r) {
+                is Route.Chat -> ("Chat:" + r.id).takeUnless { com.cl0de.app.Graph.chats.isIncognito(r.id) } // i18n-ignore
+                // sign-in screens too: on some phones (Xiaomi) the app is killed while the browser is open
+                is Route.ConsoleLogin -> "ConsoleLogin:" + r.method // i18n-ignore
+                is Route.Connect -> "Connect:" + r.providerId // i18n-ignore
+                else -> r.toString().takeIf { it in objects }
+            }
+        }
         com.cl0de.app.Graph.prefs.navStack = System.currentTimeMillis().toString() + "|" + parts.joinToString(",")
     }
 
@@ -118,7 +153,14 @@ object NavMemory {
         val raw = com.cl0de.app.Graph.prefs.navStack
         val at = raw.substringBefore('|').toLongOrNull() ?: return null
         if (System.currentTimeMillis() - at > TTL) return null
-        raw.substringAfter('|').split(',').filter { it.isNotBlank() }.map { k -> if (k.startsWith("Chat:")) Route.Chat(k.removePrefix("Chat:")) else objects[k] ?: return null }
+        raw.substringAfter('|').split(',').filter { it.isNotBlank() }.map { k ->
+            when {
+                k.startsWith("Chat:") -> Route.Chat(k.removePrefix("Chat:"))
+                k.startsWith("ConsoleLogin:") -> Route.ConsoleLogin(k.removePrefix("ConsoleLogin:"))
+                k.startsWith("Connect:") -> Route.Connect(k.removePrefix("Connect:"))
+                else -> objects[k] ?: return null
+            }
+        }
             .takeIf { it.isNotEmpty() }
     }.getOrNull()
 

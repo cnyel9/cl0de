@@ -1,5 +1,7 @@
 package com.cl0de.app.ui.components
 
+import com.cl0de.app.ui.theme.Mo
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -31,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.SChat
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.Route
 import com.cl0de.app.ui.theme.Ic
@@ -55,13 +56,13 @@ fun SlashMenu(state: ComposerState, nav: Nav) {
     val lined = look == "hairline" || look == "terminal"
     val shape = when (look) { "terminal" -> RectangleShape; "hairline" -> RoundedCornerShape(2.dp); "kimi", "cloud" -> RoundedCornerShape(26.dp); else -> Oc.round(22.dp) }
     val mono = if (lined) Oc.mono else null
-    AnimatedVisibility(open, enter = fadeIn(tween(120)) + expandVertically(tween(160)), exit = fadeOut(tween(90)) + shrinkVertically(tween(120))) {
+    AnimatedVisibility(open, enter = fadeIn(tween(Mo.SMALL, easing = Mo.Out)) + expandVertically(tween(Mo.SMALL, easing = Mo.Out)), exit = fadeOut(tween(Mo.TAP, easing = Mo.Out)) + shrinkVertically(tween(Mo.SMALL, easing = Mo.Out))) {
         Column(
             Modifier.padding(horizontal = 12.dp).padding(top = 4.dp).fillMaxWidth().clip(shape)
                 .background(if (lined) c.bg else c.surface).border(1.dp, c.border, shape)
                 .heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
         ) {
-            if (items.isEmpty()) Txt(if (all.isEmpty()) SChat.loadingSkills else SChat.noSkillNamed(q), Modifier.padding(horizontal = 18.dp, vertical = 12.dp), size = 15.sp, color = c.textDim, family = mono)
+            if (items.isEmpty()) Txt(if (all.isEmpty()) "Loading skills…" else "No skill named /$q", Modifier.padding(horizontal = 18.dp, vertical = 12.dp), size = 15.sp, color = c.textDim, family = mono)
             items.forEach { it ->
                 Row(
                     Modifier.fillMaxWidth().tap { state.pickSlash(it.name) }.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -83,7 +84,7 @@ fun SlashMenu(state: ComposerState, nav: Nav) {
             ) {
                 Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { Ico(Ic.Plus, tint = c.textDim, size = 18.dp) }
                 Spacer(Modifier.width(12.dp))
-                Txt(if (lined) SChat.manageSkillsCaps else SChat.manageSkills, size = if (lined) 12.sp else 15.sp, color = c.textDim, family = mono)
+                Txt(if (lined) "MANAGE SKILLS" else "Manage skills", size = if (lined) 12.sp else 15.sp, color = c.textDim, family = mono)
             }
         }
     }

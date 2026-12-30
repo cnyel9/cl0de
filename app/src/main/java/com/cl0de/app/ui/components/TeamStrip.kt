@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cl0de.app.Graph
-import com.cl0de.app.data.SChat
 import com.cl0de.app.ui.Nav
 import com.cl0de.app.ui.theme.Ic
 import com.cl0de.app.ui.theme.Oc
@@ -35,28 +33,13 @@ import com.cl0de.app.ui.theme.Oc
  * The team in a chat: a line above the input while the chat has helpers (child sessions).
  * "Team · 2 working of 3"; tapping opens a list: who, on which model, working or done.
  * Tapping a helper opens its session, so you can see what it did.
- *
- * Only the latest request's team is shown: helpers are spawned while a
- * request runs, so a child born before the last user message belongs to an
- * earlier request and must not show up or count here (a finished team from
- * the previous message used to leak into the next one, label included).
- * The last user message's creation time comes from the open chat itself:
- * its messages carry the time the server recorded (the optimistic local
- * copy carries device time until the server copy replaces it). When no
- * user message is known yet (chat still loading), all children show, as
- * before; the filter settles as soon as the messages land.
  */
 @Composable
 fun TeamStrip(id: String, nav: Nav) {
     val c = Oc.c
     val all by Graph.chats.allSessions.collectAsState()
     val statuses by Graph.chats.statuses.collectAsState()
-    val chat = remember(id) { Graph.chats.chat(id) }
-    val lastUserAt by remember(chat) { derivedStateOf { chat.messages.lastOrNull { it.info.isUser }?.info?.time?.created ?: 0L } }
-    val kids = remember(all, id, lastUserAt) {
-        val allKids = all.values.filter { it.parentID == id }.sortedBy { it.time.created }
-        if (lastUserAt <= 0L) allKids else allKids.filter { it.time.created >= lastUserAt }
-    }
+    val kids = remember(all, id) { all.values.filter { it.parentID == id }.sortedBy { it.time.created } }
     if (kids.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     val working = kids.count { (statuses[it.id] ?: "idle") != "idle" }
@@ -66,9 +49,9 @@ fun TeamStrip(id: String, nav: Nav) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Ico(Ic.Users, tint = c.textDim, size = 16.dp); Spacer(Modifier.width(8.dp))
-        Txt(if (working > 0) SChat.teamWorking(working, kids.size) else SChat.teamDone(kids.size), size = 14.sp)
+        Txt(if (working > 0) "Team, $working working of ${kids.size}" else "Team, ${kids.size} done", size = 14.sp)
     }
-    if (open) PickerFrame(SChat.teamLabel, { open = false }) {
+    if (open) PickerFrame("Team", { open = false }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             kids.forEach { s ->
                 val busy = (statuses[s.id] ?: "idle") != "idle"
@@ -80,8 +63,8 @@ fun TeamStrip(id: String, nav: Nav) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(if (busy) c.accent else c.border))
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Txt(s.title.replace(Regex("""\s*\(@[^)]*\)\s*$"""), "").ifBlank { SChat.helperFallback }, size = 16.sp, maxLines = 2)
-                        Txt(listOfNotNull(s.agent?.removePrefix("team-")?.replace('-', ' '), model, if (busy) SChat.workingWord else SChat.doneLower).joinToString(" · "), size = 13.sp, color = c.textDim, maxLines = 1)
+                        Txt(s.title.replace(Regex("""\s*\(@[^)]*\)\s*$"""), "").ifBlank { "Helper" }, size = 16.sp, maxLines = 2)
+                        Txt(listOfNotNull(s.agent?.removePrefix("team-")?.replace('-', ' '), model, if (busy) "working" else "done").joinToString(", "), size = 13.sp, color = c.textDim, maxLines = 1)
                     }
                     Ico(Ic.ChevronRight, tint = c.textDim, size = 18.dp)
                 }

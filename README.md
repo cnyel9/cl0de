@@ -2,75 +2,30 @@
 
 An Android app that runs its own OpenCode server on the phone. It unpacks Ubuntu 24.04 in proot (no root), starts `opencode serve` on 127.0.0.1 and gives it a mobile UI. You don't need a computer, but you can also connect to OpenCode running on one.
 
-Current version: **v0.0.1 release-1**. Android 8+, arm64. Unofficial client.
+Android 8+, arm64. Unofficial client, not affiliated with the OpenCode developers.
 
-## Features
+## What it adds
 
-**Team of agents.** Turn on a team in Settings → Capabilities → Team. Either define the helpers yourself (name, role, model) or let the main agent decide how many it needs and which models to use. Helpers run in parallel as OpenCode subagents, and the chat shows what each one is doing.
+- **Deep provider.** Chat models (GPT, Claude, Gemini, DeepSeek, Kimi, Grok, Mistral, Sonar) plus Flux Schnell for images, through a local bridge. Chat only, no tools.
+- **Offline models.** A catalog of 20 GGUF models (PocketPal selection) served by llama.cpp on the phone, no internet needed once downloaded.
+- **Offline dictation.** Whisper tiny via sherpa-onnx, downloaded once, works without a system speech service.
+- **GitHub health check.** The GitHub screen verifies the sign-in inside the environment and can repair the credential helper.
+- **Updates** from this repo's GitHub releases, prereleases never offered.
 
-**Live terminal and review.** The agent's work is one summary line that opens into a card of steps, like in Claude Code; each step opens to show the command and its output, the diff or the thought. Command output appears in the chat while it runs. After a task, Changes lets you keep or undo each edited file. Search looks inside messages and memory.
-
-**Skills.** Type `/` in the chat to pick a skill or command. Skills are regular `SKILL.md` folders, so you can import the ones you use in Claude or ChatGPT (.zip, .skill or SKILL.md), paste the instructions of a custom GPT or a Claude project, or ask the agent to write a new skill in the chat.
-
-**GitHub.** Sign in once with a device code. The app installs git and the GitHub CLI in Ubuntu and sets git to your name and noreply email. After that the agent can clone, commit, push and open pull requests as you. It is told never to add Co-Authored-By or other AI attribution.
-
-**Phone tools.** The app exposes an MCP server to the agent, so it can show notifications, set reminders and alarms, read and fill the clipboard, take a photo, get your location, save files to Downloads and share them. Each tool can be switched off. Sites the agent builds open in a live preview inside the app.
-
-**Usage.** A ring in the top bar shows the 5-hour, weekly and monthly limits you set, and what fills the context window (system prompt, tools, MCP, skills, memory, messages). The composer can show an estimated cost before you send.
-
-**Interrupted tasks.** If Android kills the server in the middle of a task, the chat offers Continue or Cancel when you come back. Progress can also be shown on the lock screen, with Allow and Deny buttons for permission requests.
-
-**Interfaces.** The default look is Cl0de: graphite with quiet pixel clouds and a small cloud that acts out what the agent is doing. It reacts to taps, petting, shaking and charging, dresses up for holidays and has its own room with ping-pong. In this look the assistant introduces itself as Cl0de and names its real model when asked. All of it can be tuned in Settings → Cl0de. Several other looks are in Settings, including OpenCode Desktop and OpenCode Terminal. The app icon can follow the look.
-
-**Your computer.** Remote devices → Add device → Scan QR code. On the computer run `curl -fsSL https://raw.githubusercontent.com/cnyel9/cl0de/main/tools/connect-qr.sh | sh`: it starts OpenCode 1.x on your local network with a new password and prints a QR code. The phone and computer need to be on the same network.
-
-**Memory.** The agent keeps facts in markdown files under `/root/memory` and sorts them by topic. You can view and edit them in Settings → Memory.
-
-**Models.** OpenCode Zen and Go (sign in from the app), the free models, GitHub Copilot, Pollinations without an account, or your own key for any provider OpenCode supports.
-
-**Updates and backup.** The app checks GitHub releases and installs updates with one tap. Settings → Backup & move saves chats, sign-ins, memory, skills, projects and settings into one file you can restore on another phone.
-
-<p align="center">
-  <img src="docs/screenshots/usage.png" width="24%" alt="Usage">
-  <img src="docs/screenshots/providers.png" width="24%" alt="Providers">
-</p>
+Plus everything the base app does: team of agents, memory, skills, phone tools, GitHub sign-in, remote devices, backup.
 
 ## Install
 
-1. Download the APK from [Releases](../../releases) and install it. Android will ask you to allow installs from this source.
-2. On first launch the app downloads Ubuntu Base and OpenCode, so you need internet and free space.
-3. Pick a model. The free Zen models share a limit that the OpenCode service counts on its side. When it runs out, the app offers other free options.
+Download the APK from [Releases](../../releases) and install it. Android will ask you to allow installs from this source. The first launch downloads Ubuntu and OpenCode (a few hundred MB) and sets them up.
 
-Next updates arrive inside the app.
-
-This is a beta and there are bugs. Please report them in [Issues](../../issues).
-
-## How it works
-
-- `runtime/` downloads and unpacks the rootfs and OpenCode and runs them through proot (taken from Termux, shipped as `libproot.so` in `jniLibs`). `ServerService` is a foreground service that keeps the server alive.
-- `api/` is a REST and SSE client for OpenCode 1.x.
-- `data/` holds chat state from SSE, the model catalog, usage tracking, memory, skills, GitHub sign-in, the phone MCP server (`PhoneBridge`), backup and updates.
-- `ui/` contains the Compose screens. Looks are defined in `ui/theme/Looks.kt`.
-- `tools/connect-qr.sh` starts OpenCode on a computer and prints the QR code for the app.
-
-OpenCode is pinned to 1.19.4 (`RuntimeController.OC_VERSION`), the version the client is tested against.
-
-`targetSdk` is 28 on purpose: from 29 on, Android does not allow running binaries from the app's data directory, and proot needs that (Termux does the same). For the same reason the app is distributed as an APK and not through Google Play.
+To connect to a computer instead: Remote devices, Add device, Scan QR code. On the computer run `curl -fsSL https://raw.githubusercontent.com/cnyel9/cl0de/main/tools/connect-qr.sh | sh`.
 
 ## Build
 
-```
-./gradlew :app:assembleDebug
-```
+`./gradlew :app:assembleRelease` (JDK 21, Android SDK). The sherpa-onnx AAR goes in `app/libs/` (see `.github/workflows/build-cl0de.yml`, which fetches the pinned release and verifies its sha256). Release signing reads `SIGNING_KEYSTORE_PATH`, `SIGNING_KEYSTORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD` from the environment; without them the debug key is used.
 
-JDK 21 is required. Release builds are made by GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`).
+## License and attribution
 
-## Not tested yet
+Cl0de is a fork of [cl0udly](https://github.com/mistqkw/cl0udly-mobile) by mistqkw and contributors, continued under the GNU GPL version 3 or later. See `LICENSE` and `NOTICE.md`, kept as they came from upstream. The name and logo note in `NOTICE.md` is upstream's; this fork uses its own name, Cl0de.
 
-Phones other than a Pixel, Android 14–16 on other firmware, light themes of every look, Copilot on paid plans, and restoring a backup on a different phone.
-
-## License
-
-Cl0de's own code is MIT (see `LICENSE`).
-
-Cl0de is an unofficial client and is not affiliated with the OpenCode developers. "OpenCode" is the name of their project (MIT). The app includes proot and libtalloc from Termux (GPL-2.0 / LGPL-3.0), whose sources are in the Termux project, and downloads Ubuntu Base 24.04 and OpenCode on first launch. Those components keep their own licenses. Fonts: Inter, Source Serif 4, Unbounded and JetBrains Mono, all SIL OFL 1.1.
+The app includes proot and libtalloc from Termux (GPL-2.0 / LGPL-3.0) and downloads Ubuntu Base 24.04 and OpenCode (MIT) on first launch; those keep their own licenses. Provider icons come from [@lobehub/icons](https://github.com/lobehub/lobe-icons) (MIT); the logos belong to their owners. Fonts: [typ0](https://github.com/mistqkw/typ0), Source Serif 4 and JetBrains Mono, all SIL OFL 1.1. Offline dictation uses sherpa-onnx (Apache-2.0) and the Whisper tiny model; the offline model catalog follows PocketPal AI (MIT).
