@@ -129,7 +129,7 @@ object OfflineSpeech {
     fun whisperLang(): String {
         val tag = Speech.tag()
         val two = tag.take(2).lowercase()
-        return two.ifBlank { AppLang.current() }
+        return two.ifBlank { I18n.code }
     }
 }
 

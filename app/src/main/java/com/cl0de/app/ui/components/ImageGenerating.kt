@@ -42,7 +42,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cl0de.app.data.SChat
+import com.cl0de.app.data.I18n
 import com.cl0de.app.ui.theme.Oc
 import kotlin.math.PI
 import kotlin.math.exp
@@ -83,10 +83,10 @@ fun ImageGeneratingPlaceholder(modifier: Modifier = Modifier) {
         ) { s ->
             StageShimmer(
                 when (s) {
-                    0 -> SChat.imgSketching
-                    1 -> SChat.imgDrafting
-                    2 -> SChat.imgComposing
-                    else -> SChat.imgFinishing
+                    0 -> I18n.t("Sketching")
+                    1 -> I18n.t("Making the first draft")
+                    2 -> I18n.t("Arranging the scene")
+                    else -> I18n.t("Finishing the image")
                 },
             )
         }
