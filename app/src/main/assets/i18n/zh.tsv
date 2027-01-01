@@ -2651,3 +2651,6 @@ Sketching	正在勾勒
 Making the first draft	正在做初稿
 Arranging the scene	正在布置场景
 Finishing the image	正在完成图片
+The saved OpenCode key had expired, so it was removed. Sending again without an account.	保存的 OpenCode 密钥已过期，已将其删除。正在不使用账户重新发送。
+The saved OpenCode key had expired	保存的 OpenCode 密钥已过期
+It was removed, but the free model still refused. Reconnect your OpenCode account in Settings, or pick another model.	密钥已删除，但免费模型仍然拒绝。请在设置中重新连接你的 OpenCode 账户，或选择其他模型。

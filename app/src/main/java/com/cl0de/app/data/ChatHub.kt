@@ -407,7 +407,8 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                 if (t == "retry" && st != null) {
                     val a = st.obj("action")
                     retries.update { it + (id to RetryInfo(st.str("message") ?: "Retrying…", a?.str("label"), a?.str("link"), a?.str("title"), st.str("next")?.toLongOrNull())) }
-                    if (Limits.leave(st.str("message").orEmpty(), st.str("attempt")?.toIntOrNull() ?: 1)) { if (Limits.final(st.str("message").orEmpty())) Limits.refused += prefs.providerId + "/" + prefs.modelId; hop(id, st.str("message").orEmpty()) }
+                    if (healBadKey(id, st.str("message").orEmpty())) Unit
+                    else if (Limits.leave(st.str("message").orEmpty(), st.str("attempt")?.toIntOrNull() ?: 1)) { if (Limits.final(st.str("message").orEmpty())) Limits.refused += prefs.providerId + "/" + prefs.modelId; hop(id, st.str("message").orEmpty()) }
                     // a 429 from Copilot is retried by OpenCode rather than failed
                     if (st.str("message")?.contains(ToolCallFix.COPILOT_CAPPED) == true && prefs.providerId == FreeModels.COPILOT_ID)
                         fallToFree(id, FreeModels.COPILOT_ID, "Copilot") // i18n-ignore
@@ -440,6 +441,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                 if (cut != null && msg != null && isCutOff(msg) && autoContinue(cut)) { toasts.tryEmit(I18n.t("The provider cut the reply off, continuing")); return }
                 if (cut != null && cut in compacting) return
                 if (cut != null && msg != null && all.value[cut]?.parentID.isNullOrBlank() && isTooBig(msg) && shrinkAndGoOn(cut)) { toasts.tryEmit(I18n.t("The request got too big. Shortening the chat and going on")); return }
+                if (cut != null && msg != null && healBadKey(cut, msg)) return
                 if (cut != null && msg != null && moveOn(cut, msg)) return
                 if (msg != null) toasts.tryEmit(readable(msg))
                 // Copilot's month is used up: carry on with the model that needs no account
@@ -993,6 +995,56 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
             // the hop that led to this model may still be finishing
             kotlinx.coroutines.withTimeoutOrNull(10_000) { while (switching) delay(50) }
             if (prefs.providerId + "/" + prefs.modelId == cur) hop(id, msg)
+        }
+        return true
+    }
+
+    /** Messages already healed of a dead Zen key ("session@created"), so the resend can never loop. */
+    private val badKeyHealed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Zen refused the stored console key itself ("Invalid credential"): it expired or died in the console
+     * migration, and OpenCode keeps sending it, so every free model fails the same way while other providers
+     * answer. The free route needs no account (onboarding's Start free), so the dead key is removed and the
+     * message sent once more without it. Only on the server's own word, never proactively: a paid Zen key
+     * that still works is never touched. True when the heal takes over and the error needs no words.
+     */
+    private fun healBadKey(id: String, msg: String): Boolean {
+        if (Refusal.of(msg, true) != Refusal.Kind.BadKey || switching) return false
+        if (prefs.providerId != "opencode" || Team.cost(prefs.providerId + "/" + prefs.modelId) != "free") return false
+        if (all.value[id]?.parentID?.isNotBlank() == true || MegaSearch.isMega(id)) return false
+        val list = chats[id]?.messages ?: return false
+        val at = list.indexOfLast { it.info.isUser }
+        val last = list.getOrNull(at) ?: return false
+        // the chat was on another model when it asked: the refusal isn't about the chosen one
+        last.info.modelName?.let { if (it != prefs.modelId) return false }
+        val text = last.parts.filter { it.type == "text" && it.raw.str("synthetic") != "true" }.joinToString("\n") { it.text }
+        val worked = list.drop(at + 1).any { m -> m.parts.any { it.type == "tool" || it.type == "text" && it.text.isNotBlank() } }
+        if (!worked && text.isBlank()) return false
+        if (!badKeyHealed.add(id + "@" + (last.info.time.created))) return false
+        switching = true
+        Graph.scope.launch {
+            try {
+                abortAndWait(id, session(id)?.directory)
+                // Zen and Go share one console key (connectAccount writes it under both ids), so the Go
+                // entry is the same dead key only when it really is the same value; a different Go key
+                // set by hand stays
+                val auth = if (Graph.devices.isRemote) null else runCatching { org.json.JSONObject(Graph.paths.host("/root/.local/share/opencode/auth.json").readText()) }.getOrNull()
+                val zenKey = auth?.optJSONObject("opencode")?.optString("key")?.takeIf { it.isNotBlank() }
+                val goSame = zenKey != null && auth?.optJSONObject("opencode-go")?.optString("key") == zenKey
+                api.removeAuth("opencode")
+                if (goSame) runCatching { api.removeAuth("opencode-go") }
+                if (!Graph.devices.isRemote) Vault.save()
+                runCatching { api.disposeAll() }
+                runCatching { Graph.catalog.refresh() }
+                retries.update { it - id }
+                lastError.remove(id)
+                toasts.tryEmit(I18n.t("The saved OpenCode key had expired, so it was removed. Sending again without an account."))
+                if (worked) send(Graph.app, id, I18n.t("Continue from where you stopped."), emptyList(), internal = true)
+                else edit(Graph.app, id, last, text, emptyList(), internal = true)
+            } catch (e: Exception) {
+                toasts.tryEmit(e.message ?: "Could not switch the model")
+            } finally { switching = false }
         }
         return true
     }

@@ -421,6 +421,8 @@ private fun troubleOf(name: String?, message: String, provider: String? = null):
         // allowed to use model …"); before "api key" below, which would ask to sign in again for nothing
         m.contains("not allowed to use model") || m.contains("does not have access to model") || m.contains("no access to model") || m.contains("model_not_found") || m.contains("not available for your") -> // i18n-ignore
             Trouble("Your key can't use this model", "The provider lists it, but your plan or key doesn't include it. Hide it from the menu and pick another.", retry = false, hide = true)
+        m.contains("invalid credential") -> // i18n-ignore
+            Trouble("The saved OpenCode key had expired", "It was removed, but the free model still refused. Reconnect your OpenCode account in Settings, or pick another model.", retry = false, signIn = true)
         name == "ProviderAuthError" || m.contains("unauthorized") || m.contains("api key") || m.contains("didn't accept the sign-in") || m.contains("401") ->
             Trouble("The model's service didn't accept the sign-in", "Sign in again, or pick a model that needs no account.", retry = false, signIn = true)
         Graph.chats.isTooBig(message) && m.contains("json") ->
@@ -1030,6 +1032,7 @@ internal fun refusalTitle(k: com.cl0de.app.data.Refusal.Kind): String? = when (k
     com.cl0de.app.data.Refusal.Kind.Region -> "This model isn't available in your country"
     com.cl0de.app.data.Refusal.Kind.Gone -> "This model was switched off"
     com.cl0de.app.data.Refusal.Kind.Busy -> "The model's server is busy right now"
+    com.cl0de.app.data.Refusal.Kind.BadKey -> "The saved OpenCode key had expired"
     else -> null
 }
 
@@ -1039,6 +1042,7 @@ internal fun refusalText(k: com.cl0de.app.data.Refusal.Kind, provider: String?):
     com.cl0de.app.data.Refusal.Kind.KeyLimit -> "The provider counts requests for your key and stopped for now. It comes back later by itself; another model goes on right away."
     com.cl0de.app.data.Refusal.Kind.Region -> "Its provider doesn't serve it where you are. Pick another one."
     com.cl0de.app.data.Refusal.Kind.Gone -> "Its provider no longer runs it. Pick another one."
+    com.cl0de.app.data.Refusal.Kind.BadKey -> "It was removed, but the free model still refused. Reconnect your OpenCode account in Settings, or pick another model."
     else -> null
 }
 

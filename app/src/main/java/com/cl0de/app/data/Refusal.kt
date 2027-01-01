@@ -6,7 +6,7 @@ package com.cl0de.app.data
  * The computer has the same.
  */
 object Refusal {
-    enum class Kind { Paid, NoFree, KeyLimit, FreeCap, Region, Gone, Busy, Other }
+    enum class Kind { Paid, NoFree, KeyLimit, FreeCap, Region, Gone, Busy, BadKey, Other }
 
     fun of(message: String, free: Boolean): Kind {
         val m = message.lowercase()
@@ -15,6 +15,9 @@ object Refusal {
             // before "model not supported": Google and OpenAI name the country in the same breath
             Regex("not (available|supported) in your (country|region|location)|location is not supported|unsupported_country").containsMatchIn(m) -> Kind.Region // i18n-ignore
             has("free usage") -> Kind.FreeCap // i18n-ignore
+            // Zen's word for a stored console key that expired or died in the console migration:
+            // the key itself is refused, not the model and not the allowance
+            has("invalid credential") -> Kind.BadKey // i18n-ignore
             has("model is unavailable", "model is disabled", "is no longer available", "has been deprecated", "model not supported", "is not found for api version") -> Kind.Gone // i18n-ignore
             // Google's words for "this key is spent" and "this model is not in the free plan" differ only in the number
             Regex("limit: 0\\b").containsMatchIn(m) && has("free_tier", "free tier") -> Kind.NoFree // i18n-ignore
