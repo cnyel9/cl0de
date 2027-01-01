@@ -41,6 +41,8 @@ object ChatModels {
 
     /** A model picked by hand: this chat's from now on, and the one new chats start with. */
     fun picked() {
+        // a model picked by hand wins over the fresh-install Deep seed
+        Graph.prefs.deepSeedPending = false
         val k = key() ?: return
         Graph.prefs.defaultModel = k
         open?.let { Graph.prefs.setChatModel(it, k) }

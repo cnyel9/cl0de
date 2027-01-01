@@ -407,75 +407,195 @@ private fun shareFiles(ctx: android.content.Context, files: List<File>) {
 private fun File.isRealDir() = isDirectory && !java.nio.file.Files.isSymbolicLink(toPath())
 
 /**
- * A plain terminal into the local Ubuntu, asked for by people: type a command, see its output, cd sticks.
- * Each command runs on its own (bash -lc); interactive programs (vim, top) don't work here.
+ * The terminal session, held outside the composable: navigating to a chat and back, or rotating,
+ * must not kill the bash that is running. One session for now, no tabs. The view is only a window
+ * onto it and is re-attached whenever the screen shows again.
+ */
+private object TerminalHolder {
+    var session: com.termux.terminal.TerminalSession? = null
+    var view: com.termux.view.TerminalView? = null
+    var finished by mutableStateOf(false)
+    var ctrl by mutableStateOf(false)
+    var alt by mutableStateOf(false)
+    var fontPx by mutableStateOf(0)
+
+    private val client = object : com.termux.terminal.TerminalSessionClient {
+        override fun onTextChanged(changedSession: com.termux.terminal.TerminalSession) { view?.onScreenUpdated() }
+        override fun onTitleChanged(changedSession: com.termux.terminal.TerminalSession) {}
+        override fun onSessionFinished(finishedSession: com.termux.terminal.TerminalSession) {
+            finished = true
+            Graph.runtime.terminalAlive = false
+            view?.onScreenUpdated()
+        }
+        override fun onCopyTextToClipboard(session: com.termux.terminal.TerminalSession, text: String) {
+            val cm = Graph.app.getSystemService(android.content.ClipboardManager::class.java)
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("terminal", text)) // i18n-ignore
+        }
+        override fun onPasteTextFromClipboard(session: com.termux.terminal.TerminalSession) {
+            val cm = Graph.app.getSystemService(android.content.ClipboardManager::class.java)
+            val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(Graph.app)?.toString().orEmpty()
+            if (text.isNotEmpty()) session.write(text.toByteArray(Charsets.UTF_8), 0, text.toByteArray(Charsets.UTF_8).size)
+        }
+        override fun onBell(session: com.termux.terminal.TerminalSession) {}
+        override fun onColorsChanged(session: com.termux.terminal.TerminalSession) { view?.invalidate() }
+        override fun onTerminalCursorStateChange(state: Boolean) {}
+        override fun getTerminalCursorStyle(): Integer = Integer.valueOf(0)
+        override fun logError(tag: String, message: String) { android.util.Log.e(tag, message) }
+        override fun logWarn(tag: String, message: String) { android.util.Log.w(tag, message) }
+        override fun logInfo(tag: String, message: String) { android.util.Log.i(tag, message) }
+        override fun logDebug(tag: String, message: String) { android.util.Log.d(tag, message) }
+        override fun logVerbose(tag: String, message: String) { android.util.Log.v(tag, message) }
+        override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) { android.util.Log.e(tag, message, e) }
+        override fun logStackTrace(tag: String, e: Exception) { android.util.Log.e(tag, "", e) }
+    }
+
+    /** The running session, or a fresh bash in the local Ubuntu through the same proot spawn as everything else. */
+    fun ensure(): com.termux.terminal.TerminalSession {
+        session?.takeIf { !finished }?.let { return it }
+        val argv = Graph.runtime.prootArgv(listOf("/bin/bash", "-l"), cwd = "/root")
+        // a PTY child replaces its environment entirely, so proot's own variables must ride along;
+        // the guest environment is still set by env -i inside proot
+        val env = (Graph.runtime.prootEnv() + ("TERM" to "xterm-256color")).map { "${it.key}=${it.value}" }.toTypedArray() // i18n-ignore
+        val s = com.termux.terminal.TerminalSession(argv[0], Graph.paths.rootfs.path, argv.toTypedArray(), env, 2000, client)
+        session = s
+        finished = false
+        Graph.runtime.terminalAlive = true
+        return s
+    }
+
+    fun startAgain() { session = null; finished = false; ensure() }
+
+    fun close() {
+        session?.finishIfRunning()
+        Graph.runtime.terminalAlive = false
+    }
+
+    fun send(bytes: ByteArray) { session?.write(bytes, 0, bytes.size) }
+    fun send(text: String) = send(text.toByteArray(Charsets.UTF_8))
+}
+
+/**
+ * A real terminal into the local Ubuntu: a PTY (vendored Termux emulator and view, see NOTICE.md)
+ * running bash through proot, so interactive programs, colours, resize and Ctrl-C work. The server
+ * panel above it starts, stops and restarts OpenCode without leaving the terminal; the bash session
+ * itself is separate from the server and survives both.
  */
 @Composable
 fun TerminalScreen(nav: Nav) {
     val c = Oc.c
-    val scope = rememberCoroutineScope()
-    val lines = remember { mutableStateListOf<String>() }
-    var cwd by remember { mutableStateOf("/root") }
-    var input by remember { mutableStateOf("") }
-    var job by remember { mutableStateOf<Job?>(null) }
-    val history = remember { mutableStateListOf<String>() }
-    val list = rememberLazyListState()
-    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem(lines.lastIndex) }
-    val marker = "\u0001cwd:"
-    fun run() {
-        val cmd = input.trim()
-        if (cmd.isEmpty() || job != null) return
-        if (cmd == "clear") { lines.clear(); input = ""; return }
-        history.add(cmd); input = ""
-        lines.add("$cwd $ $cmd")
-        job = scope.launch {
-            val code = runCatching {
-                Graph.runtime.runGuest(listOf("/bin/bash", "-lc", "$cmd\nrc=\$?; echo; echo \"$marker\$PWD\"; exit \$rc"), cwd = cwd, timeoutSec = 3600, log = false) { l ->
-                    scope.launch(Dispatchers.Main) {
-                        if (l.startsWith(marker)) cwd = l.removePrefix(marker).ifBlank { cwd }
-                        else if (lines.size < 4000) lines.add(l) else { lines.removeAt(0); lines.add(l) }
-                    }
-                }
-            }.getOrElse { -1 }
-            withContext(Dispatchers.Main) {
-                if (lines.lastOrNull() == "") lines.removeAt(lines.lastIndex)
-                if (code != 0) lines.add(com.cl0de.app.data.I18n.t("exit code") + " $code")
-                job = null
-            }
-        }
-    }
     Column(Modifier.fillMaxSize().screenBackdrop("Terminal").imePadding()) {
-        TopBar("Terminal", left = { IconBtn(Ic.Back, { nav.pop() }) }, right = {
-            if (job != null) IconBtn(Ic.Stop, { job?.cancel(); job = null; lines.add("^C") })
-        })
-        if (Graph.devices.isRemote || !Graph.paths.localSupported) {
+        TopBar("Terminal", left = { IconBtn(Ic.Back, { nav.pop() }) })
+        // before any Termux class is touched: no local Ubuntu, no terminal (32-bit phones, remote device)
+        if (Graph.devices.isRemote || !Graph.paths.localSupported || !Graph.paths.rootfsReady) {
             Txt("The terminal works with the local server on this phone.", Modifier.padding(24.dp), size = 15.sp, color = c.textDim)
             return@Column
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), state = list) {
-            if (lines.isEmpty()) item {
-                Txt("Ubuntu on this phone. Type a command below: ls, git status, python3 script.py", Modifier.padding(vertical = 8.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp)
-            }
-            items(lines.size) { i ->
-                val l = lines[i]
-                val cmd = l.contains(" $ ") && l.startsWith("/")
-                Txt(l, size = 13.sp, family = Oc.mono, raw = true, color = if (cmd) c.text else c.textDim, weight = if (cmd) FontWeight.Medium else null, lineHeight = 18.sp,
-                    modifier = Modifier.padding(top = if (cmd && i > 0) 10.dp else 0.dp))
-            }
+        val rt by Graph.runtime.state.collectAsState()
+        val serverText = when (val s = rt) {
+            is com.cl0de.app.runtime.RuntimeState.Running -> "OpenCode ${s.version}, localhost:${Graph.prefs.serverPort}" // i18n-ignore
+            is com.cl0de.app.runtime.RuntimeState.Starting -> "Starting server…"
+            is com.cl0de.app.runtime.RuntimeState.Crashed -> "Server crashed"
+            else -> "Server stopped"
         }
         Row(
-            Modifier.navigationBarsPadding().padding(12.dp).fillMaxWidth().clip(Oc.round(22.dp)).background(c.surface).padding(start = 16.dp, end = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Txt("$", size = 15.sp, family = Oc.mono, color = c.textDim, raw = true)
-            Spacer(Modifier.width(10.dp))
-            BasicTextField(
-                input, { input = it }, Modifier.weight(1f).padding(vertical = 14.dp), singleLine = true,
-                textStyle = TextStyle(color = c.text, fontSize = 15.sp, fontFamily = Oc.mono), cursorBrush = SolidColor(c.text),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions(onGo = { run() }),
-            )
-            if (history.isNotEmpty() && input.isEmpty()) IconBtn(Ic.Undo, { input = history.last() }, tint = c.textDim, iconSize = 18.dp, contentDescription = com.cl0de.app.data.I18n.t("Last command"))
-            IconBtn(Ic.ArrowUp, { run() }, tint = if (input.isBlank() || job != null) c.textDim else c.text, iconSize = 20.dp)
+            Txt(serverText, Modifier.weight(1f), size = 13.sp, color = c.textDim, raw = true)
+            SmallButton("Start", { Graph.runtime.startServer() })
+            SmallButton("Restart", { Graph.runtime.restartServer() })
+            SmallButton("Stop", { Graph.runtime.stopServer() })
+        }
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { ctx ->
+                com.termux.view.TerminalView(ctx, null).apply {
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    setTypeface(android.graphics.Typeface.MONOSPACE)
+                    if (TerminalHolder.fontPx == 0) TerminalHolder.fontPx = (13 * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(18)
+                    setTextSize(TerminalHolder.fontPx)
+                    setTerminalViewClient(object : com.termux.view.TerminalViewClient {
+                        override fun onScale(scale: Float): Float {
+                            if (scale in 0.9f..1.1f) return 1f
+                            TerminalHolder.fontPx = (TerminalHolder.fontPx * if (scale > 1f) 1.1f else 0.9f).toInt().coerceIn(18, 72)
+                            setTextSize(TerminalHolder.fontPx)
+                            return 1f
+                        }
+                        override fun onSingleTapUp(e: android.view.MotionEvent) {
+                            requestFocus()
+                            val imm = ctx.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                            imm?.showSoftInput(this@apply, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                        }
+                        override fun shouldBackButtonBeMappedToEscape() = false
+                        override fun shouldEnforceCharBasedInput() = true
+                        override fun shouldUseCtrlSpaceWorkaround() = false
+                        override fun isTerminalViewSelected() = true
+                        override fun copyModeChanged(copyMode: Boolean) {}
+                        override fun onKeyDown(keyCode: Int, e: android.view.KeyEvent, session: com.termux.terminal.TerminalSession?) = false
+                        override fun onKeyUp(keyCode: Int, e: android.view.KeyEvent) = false
+                        override fun onLongPress(event: android.view.MotionEvent) = false
+                        override fun readControlKey(): Boolean { val v = TerminalHolder.ctrl; TerminalHolder.ctrl = false; return v }
+                        override fun readAltKey(): Boolean { val v = TerminalHolder.alt; TerminalHolder.alt = false; return v }
+                        override fun readShiftKey() = false
+                        override fun readFnKey() = false
+                        override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: com.termux.terminal.TerminalSession?) = false
+                        override fun onEmulatorSet() {}
+                        override fun logError(tag: String, message: String) { android.util.Log.e(tag, message) }
+                        override fun logWarn(tag: String, message: String) { android.util.Log.w(tag, message) }
+                        override fun logInfo(tag: String, message: String) { android.util.Log.i(tag, message) }
+                        override fun logDebug(tag: String, message: String) { android.util.Log.d(tag, message) }
+                        override fun logVerbose(tag: String, message: String) { android.util.Log.v(tag, message) }
+                        override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) { android.util.Log.e(tag, message, e) }
+                        override fun logStackTrace(tag: String, e: Exception) { android.util.Log.e(tag, "", e) }
+                    })
+                    TerminalHolder.view = this
+                    attachSession(TerminalHolder.ensure())
+                }
+            },
+            update = { v ->
+                TerminalHolder.view = v
+                val s = TerminalHolder.ensure()
+                if (v.mTermSession !== s) v.attachSession(s)
+                if (TerminalHolder.fontPx > 0) v.setTextSize(TerminalHolder.fontPx)
+            },
+            onRelease = { v -> if (TerminalHolder.view === v) TerminalHolder.view = null },
+            modifier = Modifier.weight(1f).fillMaxWidth().background(androidx.compose.ui.graphics.Color.Black),
+        )
+        if (TerminalHolder.finished) Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Txt("Session ended", Modifier.weight(1f), size = 14.sp, color = c.textDim)
+            SmallButton("Start again", { TerminalHolder.startAgain() }, filled = true)
+        }
+        // the keys a phone keyboard does not have; CTRL and ALT stick for the next key
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            @Composable fun key(label: String, filled: Boolean = false, action: () -> Unit) {
+                SmallButton(label, action, filled = filled)
+            }
+            key("ESC") { TerminalHolder.send(byteArrayOf(27)) } // i18n-ignore
+            key("CTRL", TerminalHolder.ctrl) { TerminalHolder.ctrl = !TerminalHolder.ctrl } // i18n-ignore
+            key("ALT", TerminalHolder.alt) { TerminalHolder.alt = !TerminalHolder.alt } // i18n-ignore
+            key("TAB") { TerminalHolder.send(byteArrayOf(9)) } // i18n-ignore
+            key("←") { TerminalHolder.send("\u001b[D") } // i18n-ignore
+            key("↑") { TerminalHolder.send("\u001b[A") } // i18n-ignore
+            key("↓") { TerminalHolder.send("\u001b[B") } // i18n-ignore
+            key("→") { TerminalHolder.send("\u001b[C") } // i18n-ignore
+            key("HOME") { TerminalHolder.send("\u001b[H") } // i18n-ignore
+            key("END") { TerminalHolder.send("\u001b[F") } // i18n-ignore
+            key("PGUP") { TerminalHolder.send("\u001b[5~") } // i18n-ignore
+            key("PGDN") { TerminalHolder.send("\u001b[6~") } // i18n-ignore
+            key("|") { TerminalHolder.send("|") } // i18n-ignore
+            key("/") { TerminalHolder.send("/") } // i18n-ignore
+            key("-") { TerminalHolder.send("-") } // i18n-ignore
+            key("^C") { TerminalHolder.send(byteArrayOf(3)) } // i18n-ignore
+            key("Close session") { TerminalHolder.close() }
         }
     }
 }

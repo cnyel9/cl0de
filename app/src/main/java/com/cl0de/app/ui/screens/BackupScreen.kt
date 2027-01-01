@@ -52,17 +52,22 @@ fun BackupScreen(nav: Nav) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it }
     val busy = st is Backup.State.Working
     var exporting by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
+    fun startExport(includeSecrets: Boolean) {
+        choosing = false; exporting = true
+        Graph.scope.launch { try { Backup.export(ctx, includeSecrets) } finally { exporting = false } }
+    }
 
     Column(Modifier.fillMaxSize().screenBackdrop("BackupScreen1")) {
         TopBar("Backup & move", left = { IconBtn(Ic.Back, { if (!busy) nav.pop() }) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
             Txt(
-                "One file with everything: chats, sign-ins, memory, skills, projects, GitHub and your settings. Restore it on another phone or after reinstalling.",
+                "One file with everything: chats, memory, skills, projects and your settings. Restore it on another phone or after reinstalling. Caches, offline models and voice packs stay behind and download again there.",
                 Modifier.padding(horizontal = 20.dp).padding(bottom = 14.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp,
             )
             SettingsGroup {
                 SettingsRow("Back up everything", subtitle = "Saved to Downloads/OpenCode", icon = Ic.Download,
-                    onClick = { if (!busy && !Graph.devices.isRemote) { exporting = true; Graph.scope.launch { try { Backup.export(ctx) } finally { exporting = false } } } })
+                    onClick = { if (!busy && !Graph.devices.isRemote) choosing = true })
                 SettingsRow("Restore from a backup", subtitle = "Replaces what is here now", icon = Ic.Undo,
                     onClick = { if (!busy) picker.launch(arrayOf("*/*")) })
             }
@@ -85,9 +90,20 @@ fun BackupScreen(nav: Nav) {
             }
         }
     }
+    if (choosing) OcDialog("Back up everything?", { choosing = false }) {
+        Column {
+            Txt("With keys (moving phones): the file holds your sign-ins, API keys, GitHub and SSH tokens and remote passwords, and it is not encrypted. Anyone who gets the file can use those accounts. Never send it through a chat or a public cloud.", size = 15.sp, color = c.danger, lineHeight = 21.sp)
+            Spacer(Modifier.height(14.dp))
+            com.cl0de.app.ui.components.Pill("Full backup, with keys", { startExport(true) }, filled = false)
+            Spacer(Modifier.height(18.dp))
+            Txt("Without keys: chats, memory, skills, projects and settings, but no sign-ins and no API keys. You sign in again on the other phone.", size = 15.sp, color = c.textDim, lineHeight = 21.sp)
+            Spacer(Modifier.height(14.dp))
+            com.cl0de.app.ui.components.Pill("Backup without keys", { startExport(false) })
+        }
+    }
     pending?.let { uri ->
         OcDialog("Restore this backup?", { pending = null }, confirmText = "Restore", danger = true, onConfirm = {
             pending = null; Graph.scope.launch { Backup.restore(ctx, uri) }
-        }) { Txt("Chats, memory, skills and settings from the file replace the ones here. The app restarts when it is done.", size = 15.sp, color = c.textDim, lineHeight = 21.sp) }
+        }) { Txt("Chats, memory, skills and settings from the file replace the ones here completely, and the app restarts when it is done. Back up what is here first if you may want it back. Only restore a file you made yourself or fully trust: it carries settings and scripts the agent will run.", size = 15.sp, color = c.textDim, lineHeight = 21.sp) }
     }
 }

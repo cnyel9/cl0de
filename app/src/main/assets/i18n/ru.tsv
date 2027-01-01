@@ -2654,3 +2654,29 @@ Finishing the image	Заканчиваю картинку
 The saved OpenCode key had expired, so it was removed. Sending again without an account.	Сохранённый ключ OpenCode истёк, поэтому он удалён. Отправляю снова без аккаунта.
 The saved OpenCode key had expired	Сохранённый ключ OpenCode истёк
 It was removed, but the free model still refused. Reconnect your OpenCode account in Settings, or pick another model.	Ключ удалён, но бесплатная модель всё равно отказала. Подключите аккаунт OpenCode заново в настройках или выберите другую модель.
+This file is not a Cl0de backup.	Это не резервная копия Cl0de.
+This backup file is cut short. Nothing was changed.	Файл резервной копии обрезан. Ничего не изменено.
+This backup has too many files. Nothing was changed.	В этой копии слишком много файлов. Ничего не изменено.
+This backup was made by a newer Cl0de. Update the app first, nothing was changed.	Эта копия сделана более новым Cl0de. Сначала обновите приложение, ничего не изменено.
+Deep credit is used up and no free model is available. Change the model to go on.	Кредит Deep закончился, а бесплатных моделей нет. Смените модель, чтобы продолжить.
+Free models are used up and Deep is not available. Change the model to go on.	Бесплатные модели закончились, а Deep недоступен. Смените модель, чтобы продолжить.
+The downloaded file was damaged and has been thrown away for safety. Tap Try again to download it from the start.	Скачанный файл был повреждён и удалён ради безопасности. Нажмите «Ещё раз», чтобы скачать заново.
+There is not enough storage space for setup. Free some space and try again, the saved download is not lost.	Не хватает места для установки. Освободите место и попробуйте снова, сохранённая загрузка не пропадёт.
+Trying another server	Пробуем другой сервер
+Backup without keys	Копия без ключей
+Chats, memory, skills and settings from the file replace the ones here completely, and the app restarts when it is done. Back up what is here first if you may want it back. Only restore a file you made yourself or fully trust: it carries settings and scripts the agent will run.	Чаты, память, навыки и настройки из файла полностью заменят здешние, приложение перезапустится. Сначала сохраните то, что здесь, если оно может понадобиться. Восстанавливайте только свой файл или полностью доверенный: в нём настройки и скрипты, которые запустит агент.
+One file with everything: chats, memory, skills, projects and your settings. Restore it on another phone or after reinstalling. Caches, offline models and voice packs stay behind and download again there.	Один файл со всем: чаты, память, навыки, проекты и настройки. Восстановите на другом телефоне или после переустановки. Кэш, офлайн-модели и голосовые пакеты не переносятся и скачаются там заново.
+Back up everything?	Сохранить всё?
+With keys (moving phones): the file holds your sign-ins, API keys, GitHub and SSH tokens and remote passwords, and it is not encrypted. Anyone who gets the file can use those accounts. Never send it through a chat or a public cloud.	С ключами (переезд на другой телефон): в файле ваши входы, ключи API, токены GitHub и SSH и пароли удалённых устройств, и он не зашифрован. Кто получит файл, сможет пользоваться этими аккаунтами. Не отправляйте его в чат или публичное облако.
+Full backup, with keys	Полная копия, с ключами
+Without keys: chats, memory, skills, projects and settings, but no sign-ins and no API keys. You sign in again on the other phone.	Без ключей: чаты, память, навыки, проекты и настройки, но без входов и ключей API. На другом телефоне войдёте заново.
+Progress off, Allow and Deny still arrive	Прогресс выключен, Разрешить и Запретить всё равно приходят
+What the agent is doing while the screen is off	Что агент делает при выключенном экране
+Allow and Deny buttons	Кнопки Разрешить и Запретить
+When the agent needs your OK or asks a question, even with progress off	Когда агенту нужно ваше разрешение или он задаёт вопрос, даже при выключенном прогрессе
+Continue download	Продолжить загрузку
+The saved part stays on the phone and the download carries on from there.	Сохранённая часть остаётся на телефоне, и загрузка продолжится с неё.
+Server stopped	Сервер остановлен
+Session ended	Сеанс завершён
+Start again	Начать снова
+Close session	Закрыть сеанс

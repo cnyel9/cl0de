@@ -65,6 +65,34 @@ class DownloaderTest {
         assertEquals("no pieces left", emptyList<String>(), f.parentFile!!.list()!!.filter { it.startsWith(f.name + ".") })
     }
 
+    @Test fun a206FromTheWrongOffsetIsNotGluedOn() {
+        var calls = 0
+        val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        s.createContext("/f") { x ->
+            calls++
+            if (calls == 1) {
+                // a buggy mirror: asked for the rest, answers 206 from byte 0
+                x.responseHeaders.add("Content-Range", "bytes 0-${data.size - 1}/${data.size}")
+                x.sendResponseHeaders(206, data.size.toLong())
+                runCatching { x.responseBody.write(data); x.responseBody.flush() }
+            } else {
+                x.sendResponseHeaders(200, data.size.toLong())
+                runCatching { x.responseBody.write(data); x.responseBody.flush() }
+            }
+            x.close()
+        }
+        s.start()
+        Downloader.pause = 1
+        try {
+            val f = target()
+            File(f.path + ".part").writeBytes(data.copyOf(1000))
+            File(f.path + ".from").writeText("http://127.0.0.1:${s.address.port}/f")
+            Downloader.fetch("http://127.0.0.1:${s.address.port}/f", f, sha) { _, _ -> }
+            assertArrayEquals(data, f.readBytes())
+            assertEquals("the piece was thrown away and fetched clean", 2, calls)
+        } finally { s.stop(0) }
+    }
+
     @Test(expected = Exception::class) fun aWrongFileIsRefusedFromEverySource() = serve(drops = 0, cut = 0) { url, _ ->
         Downloader.fetchAny(listOf(Downloader.Source(url, "00"), Downloader.Source(url, "sha512-AA==")), target()) { _, _ -> }
     }

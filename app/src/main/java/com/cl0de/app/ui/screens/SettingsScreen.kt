@@ -191,7 +191,7 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
                     }, selected = false, subtitle = "The agent translates the app in a chat")
                     Txt("Language of the app's own words. The agent answers in the language you write to it.", Modifier.padding(horizontal = 24.dp, vertical = 16.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp)
                 }
-                SettingsRow("Notifications", subtitle = if (prefs.liveNotify) "With progress on the lock screen" else null, icon = Ic.Bell, onClick = { dialog = "notify" })
+                SettingsRow("Notifications", subtitle = if (prefs.liveNotify) "With progress on the lock screen" else "Progress off, Allow and Deny still arrive", icon = Ic.Bell, onClick = { dialog = "notify" })
                 SettingsRow("Vibration", subtitle = "Taps, sending, the mascot", icon = Ic.Phone, trailing = { var vib by remember { mutableStateOf(prefs.haptics) }; OcSwitch(vib) { vib = it; prefs.haptics = it } })
                 SettingsRow("Voice", subtitle = com.cl0de.app.data.Speech.label(), icon = Ic.Waveform, onClick = { dialog = "ttsVoice" })
             }
@@ -249,11 +249,21 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Txt("Progress on lock screen", size = 16.sp, color = c.text)
-                        Txt("What the agent is doing, with Allow and Deny buttons", size = 14.sp, color = c.textDim)
+                        Txt("What the agent is doing while the screen is off", size = 14.sp, color = c.textDim)
                     }
                     Spacer(Modifier.width(12.dp))
                     var live by remember { mutableStateOf(prefs.liveNotify) }
                     OcSwitch(live) { live = it; prefs.liveNotify = it }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt("Allow and Deny buttons", size = 16.sp, color = c.text)
+                        Txt("When the agent needs your OK or asks a question, even with progress off", size = 14.sp, color = c.textDim)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    var ask by remember { mutableStateOf(prefs.askNotify) }
+                    OcSwitch(ask) { ask = it; prefs.askNotify = it }
                 }
                 Spacer(Modifier.height(14.dp))
                 com.cl0de.app.ui.components.SmallButton("System settings", {

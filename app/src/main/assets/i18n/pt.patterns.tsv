@@ -224,3 +224,15 @@ Widgets in the pack: (\d+)	Widgets no pacote: $1
 (\d+) players	$1 músicos
 (\d+) of (\d+) done	$1 de $2 prontos
 Download, (\d+) MB	Baixar, $1 MB
+This backup holds a file outside its folder \((.+)\)\. Nothing was changed\.	Este backup guarda um arquivo fora da pasta dele ($1). Nada foi alterado.
+This backup holds a link pointing outside \((.+)\)\. Nothing was changed\.	Este backup guarda um link apontando para fora ($1). Nada foi alterado.
+This backup holds a special file \((.+)\)\. Nothing was changed\.	Este backup guarda um arquivo especial ($1). Nada foi alterado.
+This backup is damaged \((.+) does not match\)\. Nothing was changed\.	Este backup está danificado ($1 não confere). Nada foi alterado.
+Free models are used up, switched to Deep (.+), chat only without tools	Os modelos gratuitos acabaram, mudou para o Deep $1, só chat sem ferramentas
+Deep credit is used up, switched to (.+), an agent model that can use tools	O crédito do Deep acabou, mudou para $1, um modelo agente que pode usar ferramentas
+Deep isn't answering, switched to (.+), an agent model that can use tools	O Deep não está respondendo, mudou para $1, um modelo agente que pode usar ferramentas
+Deep isn't available, switched to (.+), an agent model that can use tools	O Deep não está disponível, mudou para $1, um modelo agente que pode usar ferramentas
+Download stopped\. (.+) MB is saved, continue to carry on from there\.	Download parado. $1 MB já salvos, continue para seguir dali.
+The download servers are having trouble\. (.+) MB is saved, continue again in a little while\.	Os servidores de download estão com problema. $1 MB já salvos, continue de novo daqui a pouco.
+The connection dropped during the download\. (.+) MB is saved, continue to carry on from there, not from the start\.	A conexão caiu durante o download. $1 MB já salvos, continue para seguir dali, não do início.
+Go on with Deep (.+), chat only	Continuar com o Deep $1, só chat

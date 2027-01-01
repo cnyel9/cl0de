@@ -27,6 +27,8 @@ junit = { module = "junit:junit", version.ref = "junit" }
 gms-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version = "16.1.0" }
 # Play services pull in fragment 1.0.0, too old for registerForActivityResult (lint error in release builds)
 androidx-fragment = { module = "androidx.fragment:fragment", version = "1.8.9" }
+# the vendored Termux terminal code annotates with it
+androidx-annotation = { module = "androidx.annotation:annotation", version = "1.9.1" }
 
 # the rights of ADB for the agent's phone control, given by the user in the Shizuku app
 shizuku-api = { module = "dev.rikka.shizuku:api", version = "13.1.5" }

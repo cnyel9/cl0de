@@ -221,3 +221,15 @@ Widgets in the pack: (\d+)	Виджетов в паке: $1
 (\d+) players	Музыкантов: $1
 (\d+) of (\d+) done	готово $1 из $2
 Download, (\d+) MB	Скачать, $1 МБ
+This backup holds a file outside its folder \((.+)\)\. Nothing was changed\.	В этой копии есть файл вне её папки ($1). Ничего не изменено.
+This backup holds a link pointing outside \((.+)\)\. Nothing was changed\.	В этой копии есть ссылка, указывающая наружу ($1). Ничего не изменено.
+This backup holds a special file \((.+)\)\. Nothing was changed\.	В этой копии есть специальный файл ($1). Ничего не изменено.
+This backup is damaged \((.+) does not match\)\. Nothing was changed\.	Эта копия повреждена ($1 не совпадает). Ничего не изменено.
+Free models are used up, switched to Deep (.+), chat only without tools	Бесплатные модели закончились, переключились на Deep $1, только чат без инструментов
+Deep credit is used up, switched to (.+), an agent model that can use tools	Кредит Deep закончился, переключились на $1, агентскую модель с инструментами
+Deep isn't answering, switched to (.+), an agent model that can use tools	Deep не отвечает, переключились на $1, агентскую модель с инструментами
+Deep isn't available, switched to (.+), an agent model that can use tools	Deep недоступен, переключились на $1, агентскую модель с инструментами
+Download stopped\. (.+) MB is saved, continue to carry on from there\.	Загрузка остановлена. Сохранено $1 МБ, продолжите с этого места.
+The download servers are having trouble\. (.+) MB is saved, continue again in a little while\.	Серверы загрузки барахлят. Сохранено $1 МБ, продолжите чуть позже.
+The connection dropped during the download\. (.+) MB is saved, continue to carry on from there, not from the start\.	Соединение оборвалось во время загрузки. Сохранено $1 МБ, продолжите с этого места, а не сначала.
+Go on with Deep (.+), chat only	Продолжить с Deep $1, только чат

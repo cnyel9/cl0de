@@ -50,10 +50,13 @@ fun AccessBanner() {
         val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) rev++ }
         owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
     }
-    if (hidden || Graph.devices.isRemote) return
+    if (Graph.devices.isRemote) return
     @Suppress("UNUSED_EXPRESSION") rev
     val notif = NotificationManagerCompat.from(ctx).areNotificationsEnabled()
     val battery = ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
+    // dismissed is not forever while the battery exemption is still missing: it returns after a week,
+    // because that one setting is what decides whether long tasks survive the screen going off
+    if (hidden && (battery || System.currentTimeMillis() - prefs.accessBannerHiddenAt < 7L * 24 * 3600 * 1000)) return
     val autostart = remember { com.cl0de.app.runtime.Vendor.has(ctx) } && !prefs.autostartAsked
     if (notif && battery && !autostart) return
     val text = when {
@@ -75,6 +78,6 @@ fun AccessBanner() {
     ) {
         Ico(if (!battery) Ic.Zap else Ic.Bell, tint = c.textDim, size = 17.dp); Spacer(Modifier.width(10.dp))
         Txt(text, Modifier.weight(1f), size = 14.sp, maxLines = 2)
-        IconBtn(Ic.Close, { prefs.accessBannerHidden = true; hidden = true }, tint = c.textDim, size = 38.dp, iconSize = 18.dp)
+        IconBtn(Ic.Close, { prefs.accessBannerHidden = true; prefs.accessBannerHiddenAt = System.currentTimeMillis(); hidden = true }, tint = c.textDim, size = 38.dp, iconSize = 18.dp)
     }
 }

@@ -40,6 +40,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - run: native/ears/android.sh
+      - run: native/pty/android.sh
       # R8 drops what it thinks unused: a release that doesn't build is found here, not on the tag
       - run: ./gradlew --no-daemon :app:minifyReleaseWithR8
   # speech to text: a sentence said by espeak-ng has to come back as text

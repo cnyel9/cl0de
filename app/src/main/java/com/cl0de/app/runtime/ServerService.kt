@@ -39,6 +39,9 @@ class ServerService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.e("Cl0de", "server service job failed", e) }) // i18n-ignore
     private var job: Job? = null
     private var wake: PowerManager.WakeLock? = null
+    private var wakeJob: Job? = null
+    private var wakeUntil = 0L
+    private var idleSince = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -95,20 +98,57 @@ class ServerService : Service() {
         Graph.runtime.requestStop()
         Graph.runtime.stopLlama()
         Graph.runtime.stopDeep()
+        wakeJob?.cancel(); wakeJob = null
         scope.cancel()
         wake?.let { if (it.isHeld) it.release() }
         wake = null; wakeHeld = false
         super.onDestroy()
     }
 
-    /** Holds the CPU wakelock exactly when "Keep CPU awake" is on; called on start and whenever the switch moves. */
+    /**
+     * "Keep CPU awake" holds the wakelock while work actually runs, not all night idle: a lock held
+     * forever drains the battery and gets the switch turned off, and then the CPU sleeps mid-task.
+     * Busy means a chat running, the terminal alive or the server still starting; after two idle
+     * minutes the lock goes. Each hold is timed (15 minutes) and renewed by the watcher while busy,
+     * so a dead watcher can never pin the CPU awake. Called on start and whenever the switch moves.
+     */
     private fun applyWake() {
-        if (Graph.prefs.keepAwake && wake == null) {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ocmobile:server").apply { setReferenceCounted(false); acquire() }
-        } else if (!Graph.prefs.keepAwake) {
+        if (!Graph.prefs.keepAwake) {
+            wakeJob?.cancel(); wakeJob = null
             wake?.let { if (it.isHeld) it.release() }
-            wake = null
+            wake = null; wakeUntil = 0L; wakeHeld = false
+            return
+        }
+        if (wakeJob?.isActive == true) { wakeTick(); return }
+        wakeTick()
+        wakeJob = scope.launch {
+            while (true) { kotlinx.coroutines.delay(15_000); wakeTick() }
+        }
+    }
+
+    private fun wakeTick() {
+        if (!Graph.prefs.keepAwake) { applyWake(); return }
+        val busy = Graph.chats.statuses.value.isNotEmpty() || Graph.runtime.terminalAlive ||
+            Graph.runtime.state.value is RuntimeState.Starting
+        val now = System.currentTimeMillis()
+        if (busy) {
+            idleSince = 0L
+            if (wake == null) {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ocmobile:server").apply { setReferenceCounted(false) }
+            }
+            val w = wake!!
+            if (!w.isHeld || wakeUntil - now < 60_000) {
+                if (w.isHeld) w.release()
+                w.acquire(15 * 60 * 1000L)
+                wakeUntil = now + 15 * 60 * 1000L
+            }
+        } else {
+            if (idleSince == 0L) idleSince = now
+            if (now - idleSince > 120_000) {
+                wake?.let { if (it.isHeld) it.release() }
+                wakeUntil = 0L
+            }
         }
         wakeHeld = wake?.isHeld == true
     }

@@ -2654,3 +2654,29 @@ Finishing the image	Terminando a imagem
 The saved OpenCode key had expired, so it was removed. Sending again without an account.	A chave salva do OpenCode tinha expirado, então foi removida. Enviando de novo sem conta.
 The saved OpenCode key had expired	A chave salva do OpenCode tinha expirado
 It was removed, but the free model still refused. Reconnect your OpenCode account in Settings, or pick another model.	Ela foi removida, mas o modelo gratuito ainda recusou. Reconecte sua conta OpenCode nas Configurações ou escolha outro modelo.
+This file is not a Cl0de backup.	Este arquivo não é um backup do Cl0de.
+This backup file is cut short. Nothing was changed.	Este arquivo de backup está cortado. Nada foi alterado.
+This backup has too many files. Nothing was changed.	Este backup tem arquivos demais. Nada foi alterado.
+This backup was made by a newer Cl0de. Update the app first, nothing was changed.	Este backup foi feito por um Cl0de mais novo. Atualize o app primeiro, nada foi alterado.
+Deep credit is used up and no free model is available. Change the model to go on.	O crédito do Deep acabou e nenhum modelo gratuito está disponível. Troque de modelo para continuar.
+Free models are used up and Deep is not available. Change the model to go on.	Os modelos gratuitos acabaram e o Deep não está disponível. Troque de modelo para continuar.
+The downloaded file was damaged and has been thrown away for safety. Tap Try again to download it from the start.	O arquivo baixado estava danificado e foi descartado por segurança. Toque em Tentar de novo para baixar do início.
+There is not enough storage space for setup. Free some space and try again, the saved download is not lost.	Não há espaço de armazenamento suficiente para a configuração. Libere espaço e tente de novo, o download salvo não se perde.
+Trying another server	Tentando outro servidor
+Backup without keys	Backup sem chaves
+Chats, memory, skills and settings from the file replace the ones here completely, and the app restarts when it is done. Back up what is here first if you may want it back. Only restore a file you made yourself or fully trust: it carries settings and scripts the agent will run.	Chats, memória, skills e configurações do arquivo substituem completamente os daqui, e o app reinicia ao terminar. Faça backup do que está aqui antes, se puder querer de volta. Restaure só um arquivo feito por você ou de total confiança: ele traz configurações e scripts que o agente vai executar.
+One file with everything: chats, memory, skills, projects and your settings. Restore it on another phone or after reinstalling. Caches, offline models and voice packs stay behind and download again there.	Um arquivo com tudo: chats, memória, skills, projetos e suas configurações. Restaure em outro celular ou após reinstalar. Caches, modelos offline e pacotes de voz ficam para trás e baixam de novo lá.
+Back up everything?	Fazer backup de tudo?
+With keys (moving phones): the file holds your sign-ins, API keys, GitHub and SSH tokens and remote passwords, and it is not encrypted. Anyone who gets the file can use those accounts. Never send it through a chat or a public cloud.	Com chaves (troca de celular): o arquivo guarda seus logins, chaves de API, tokens do GitHub e SSH e senhas remotas, e não é criptografado. Quem pegar o arquivo pode usar essas contas. Nunca envie por chat ou nuvem pública.
+Full backup, with keys	Backup completo, com chaves
+Without keys: chats, memory, skills, projects and settings, but no sign-ins and no API keys. You sign in again on the other phone.	Sem chaves: chats, memória, skills, projetos e configurações, mas sem logins e sem chaves de API. Você entra de novo no outro celular.
+Progress off, Allow and Deny still arrive	Progresso desligado, Permitir e Negar ainda chegam
+What the agent is doing while the screen is off	O que o agente está fazendo com a tela apagada
+Allow and Deny buttons	Botões Permitir e Negar
+When the agent needs your OK or asks a question, even with progress off	Quando o agente precisa do seu OK ou faz uma pergunta, mesmo com o progresso desligado
+Continue download	Continuar o download
+The saved part stays on the phone and the download carries on from there.	A parte salva fica no celular e o download continua dali.
+Server stopped	Servidor parado
+Session ended	Sessão encerrada
+Start again	Começar de novo
+Close session	Fechar sessão

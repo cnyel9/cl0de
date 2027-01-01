@@ -2654,3 +2654,29 @@ Finishing the image	正在完成图片
 The saved OpenCode key had expired, so it was removed. Sending again without an account.	保存的 OpenCode 密钥已过期，已将其删除。正在不使用账户重新发送。
 The saved OpenCode key had expired	保存的 OpenCode 密钥已过期
 It was removed, but the free model still refused. Reconnect your OpenCode account in Settings, or pick another model.	密钥已删除，但免费模型仍然拒绝。请在设置中重新连接你的 OpenCode 账户，或选择其他模型。
+This file is not a Cl0de backup.	这不是 Cl0de 备份文件。
+This backup file is cut short. Nothing was changed.	此备份文件不完整。未做任何更改。
+This backup has too many files. Nothing was changed.	此备份文件过多。未做任何更改。
+This backup was made by a newer Cl0de. Update the app first, nothing was changed.	此备份由更新版本的 Cl0de 创建。请先更新应用，未做任何更改。
+Deep credit is used up and no free model is available. Change the model to go on.	Deep 额度已用完，且没有可用的免费模型。请更换模型以继续。
+Free models are used up and Deep is not available. Change the model to go on.	免费模型已用完，Deep 也不可用。请更换模型以继续。
+The downloaded file was damaged and has been thrown away for safety. Tap Try again to download it from the start.	下载的文件已损坏，出于安全已将其删除。点“重试”从头下载。
+There is not enough storage space for setup. Free some space and try again, the saved download is not lost.	存储空间不足，无法完成设置。请释放空间后重试，已保存的下载不会丢失。
+Trying another server	正在尝试其他服务器
+Backup without keys	不含密钥的备份
+Chats, memory, skills and settings from the file replace the ones here completely, and the app restarts when it is done. Back up what is here first if you may want it back. Only restore a file you made yourself or fully trust: it carries settings and scripts the agent will run.	文件中的聊天、记忆、技能和设置将完全替换此处的内容，完成后应用会重启。如果可能想恢复现状，请先备份。只恢复自己制作或完全信任的文件：其中包含代理将运行的设置和脚本。
+One file with everything: chats, memory, skills, projects and your settings. Restore it on another phone or after reinstalling. Caches, offline models and voice packs stay behind and download again there.	一个文件包含全部：聊天、记忆、技能、项目和你的设置。可在另一部手机上或重装后恢复。缓存、离线模型和语音包不随行，会在那边重新下载。
+Back up everything?	备份全部？
+With keys (moving phones): the file holds your sign-ins, API keys, GitHub and SSH tokens and remote passwords, and it is not encrypted. Anyone who gets the file can use those accounts. Never send it through a chat or a public cloud.	含密钥（换手机）：文件包含你的登录、API 密钥、GitHub 和 SSH 令牌以及远程密码，且未加密。任何拿到文件的人都能使用这些账号。切勿通过聊天或公共云发送。
+Full backup, with keys	完整备份，含密钥
+Without keys: chats, memory, skills, projects and settings, but no sign-ins and no API keys. You sign in again on the other phone.	不含密钥：聊天、记忆、技能、项目和设置，但没有登录和 API 密钥。你需要在另一部手机上重新登录。
+Progress off, Allow and Deny still arrive	进度已关，允许和拒绝仍会到达
+What the agent is doing while the screen is off	屏幕关闭时代理在做什么
+Allow and Deny buttons	允许和拒绝按钮
+When the agent needs your OK or asks a question, even with progress off	当代理需要你的许可或提问时，即使进度已关
+Continue download	继续下载
+The saved part stays on the phone and the download carries on from there.	已保存的部分留在手机上，下载将从那里继续。
+Server stopped	服务器已停止
+Session ended	会话已结束
+Start again	重新开始
+Close session	关闭会话

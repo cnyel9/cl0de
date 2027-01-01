@@ -5,4 +5,8 @@
     <string name="widget_large">Large</string>
     <string name="widget_setup">Widget settings</string>
     <string name="widget_about">A widget your agent makes. Tell Cl0de what you want to see.</string>
+    <!-- vendored terminal-view text selection (see NOTICE.md) -->
+    <string name="paste_text">Paste</string>
+    <string name="copy_text">Copy</string>
+    <string name="text_selection_more">More…</string>
 </resources>

@@ -229,3 +229,15 @@ Needs\ a\ device\ with\ at\ least\ (.+)\ GB\ of\ RAM	Butuh RAM perangkat minimal
 Measured\ on\ this\ phone\ ·\ prompt\ (.+)\ ·\ writes\ (.+)\ tokens/sec	Terukur di HP ini · olah prompt $1 · menulis $2 token/detik
 Connected as @(.+)	Terhubung sebagai @$1
 Download, (\d+) MB	Unduh, $1 MB
+This backup holds a file outside its folder \((.+)\)\. Nothing was changed\.	Backup ini berisi file di luar foldernya ($1). Tidak ada yang diubah.
+This backup holds a link pointing outside \((.+)\)\. Nothing was changed\.	Backup ini berisi tautan yang menunjuk keluar ($1). Tidak ada yang diubah.
+This backup holds a special file \((.+)\)\. Nothing was changed\.	Backup ini berisi file khusus ($1). Tidak ada yang diubah.
+This backup is damaged \((.+) does not match\)\. Nothing was changed\.	Backup ini rusak ($1 tidak cocok). Tidak ada yang diubah.
+Free models are used up, switched to Deep (.+), chat only without tools	Model gratis habis, beralih ke Deep $1, chat saja tanpa tool
+Deep credit is used up, switched to (.+), an agent model that can use tools	Kredit Deep habis, beralih ke $1, model agen yang bisa pakai tool
+Deep isn't answering, switched to (.+), an agent model that can use tools	Deep tidak menjawab, beralih ke $1, model agen yang bisa pakai tool
+Deep isn't available, switched to (.+), an agent model that can use tools	Deep tidak tersedia, beralih ke $1, model agen yang bisa pakai tool
+Download stopped\. (.+) MB is saved, continue to carry on from there\.	Unduhan berhenti. $1 MB sudah tersimpan, lanjutkan untuk meneruskan dari situ.
+The download servers are having trouble\. (.+) MB is saved, continue again in a little while\.	Server unduhan sedang bermasalah. $1 MB sudah tersimpan, coba lanjutkan beberapa saat lagi.
+The connection dropped during the download\. (.+) MB is saved, continue to carry on from there, not from the start\.	Koneksi putus di tengah unduhan. $1 MB sudah tersimpan, lanjutkan untuk meneruskan dari situ, bukan dari awal.
+Go on with Deep (.+), chat only	Lanjut dengan Deep $1, chat saja

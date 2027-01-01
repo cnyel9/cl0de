@@ -15,6 +15,19 @@ If you modify this program, or any covered work, by linking or combining it with
 
 `native/ears/vendor/tinyasr` is a copy of [tinyasr](https://github.com/dkaraush/tinyasr) under the Apache License 2.0 (its text is next to it). Its language files and Silero VAD (MIT) are downloaded by the app when a language is chosen.
 
+## Terminal
+
+`app/src/main/java/com/termux/terminal`, `app/src/main/java/com/termux/view` (except the small
+`R.java` stub, which is Cl0de's), the two `text_select_handle_*` drawables, and
+`native/pty/termux.c` are vendored unchanged from termux-app v0.118.3
+(https://github.com/termux/termux-app), Copyright (C) Termux contributors and the
+Terminal Emulator for Android authors. The termux-app repository is GPLv3-only with an
+Apache-2.0 exception for the Terminal Emulator for Android code in these modules; they are
+included here under the GNU GPL version 3, headers kept as they came.
+
+The bundled proot and libtalloc come from Termux as well (proot GPL-2.0-or-later,
+libtalloc LGPL-3.0-or-later).
+
 ## Name and logo
 
 The license covers the code. It does not give any right to the names "cl0udly" and "almost", the cl0udly logo or the mascot as marks. A fork is welcome, but please give it its own name and icon.

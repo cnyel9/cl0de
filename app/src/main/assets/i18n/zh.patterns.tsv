@@ -223,3 +223,15 @@ Widgets in the pack: (\d+)	套装中的小组件：$1
 (\d+) players	$1 位乐手
 (\d+) of (\d+) done	已完成 $1/$2
 Download, (\d+) MB	下载，$1 MB
+This backup holds a file outside its folder \((.+)\)\. Nothing was changed\.	此备份包含其文件夹之外的文件（$1）。未做任何更改。
+This backup holds a link pointing outside \((.+)\)\. Nothing was changed\.	此备份包含指向外部的链接（$1）。未做任何更改。
+This backup holds a special file \((.+)\)\. Nothing was changed\.	此备份包含特殊文件（$1）。未做任何更改。
+This backup is damaged \((.+) does not match\)\. Nothing was changed\.	此备份已损坏（$1 不匹配）。未做任何更改。
+Free models are used up, switched to Deep (.+), chat only without tools	免费模型已用完，已切换到 Deep $1，仅聊天，无工具
+Deep credit is used up, switched to (.+), an agent model that can use tools	Deep 额度已用完，已切换到 $1，可使用工具的代理模型
+Deep isn't answering, switched to (.+), an agent model that can use tools	Deep 没有响应，已切换到 $1，可使用工具的代理模型
+Deep isn't available, switched to (.+), an agent model that can use tools	Deep 不可用，已切换到 $1，可使用工具的代理模型
+Download stopped\. (.+) MB is saved, continue to carry on from there\.	下载已停止。已保存 $1 MB，继续即可从那里接着下。
+The download servers are having trouble\. (.+) MB is saved, continue again in a little while\.	下载服务器有问题。已保存 $1 MB，稍后再继续。
+The connection dropped during the download\. (.+) MB is saved, continue to carry on from there, not from the start\.	下载中途连接断开。已保存 $1 MB，继续即可从那里接着下，不必从头。
+Go on with Deep (.+), chat only	用 Deep $1 继续，仅聊天

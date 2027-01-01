@@ -27,6 +27,8 @@ object DeepModels {
     const val AGENT = "deep"
     const val BASE_URL = "http://127.0.0.1:8181/v1"
     const val DEFAULT_MODEL = "claude-opus-4-7"
+    /** The one image model: never a fallback target, its failures come back as reply text, not errors. */
+    const val IMAGE_MODEL = "flux-schnell"
 
     data class DeepModel(val id: String, val providerId: String, val displayName: String, val context: Int, val image: Boolean, val suffix: String = " (Chat)")
 
@@ -63,7 +65,7 @@ object DeepModels {
         DeepModel("mistral-large-latest", "mistral", "Mistral Large 3", 128000, false),
         DeepModel("sonar-pro", "perplexity", "Sonar Pro", 200000, false),
         DeepModel("sonar", "perplexity", "Sonar", 200000, false),
-        DeepModel("flux-schnell", "flux", "Flux Schnell", 128000, true, " (Gambar)"),
+        DeepModel(IMAGE_MODEL, "flux", "Flux Schnell", 128000, true, " (Gambar)"),
     )
 
     fun byId(id: String): DeepModel? = catalog.firstOrNull { it.id == id }
@@ -165,8 +167,12 @@ object DeepModels {
      * reaches Running (from PhoneBridge.register, next to the other provider
      * provisioning), so a registration that lost a race with a still starting
      * server is retried instead of lost. Never touches a remote device's
-     * server: the bridge only exists locally. No default-model seed: a fresh
-     * install follows the upstream onboarding, Deep is there in the picker.
+     * server: the bridge only exists locally. A fresh install is seeded with
+     * Deep as its first model in Graph.init (deepSeedPending); this only
+     * proves the registration and then clears that pending flag. It never
+     * seeds on its own, so an existing user's model is untouched. Signing in
+     * to an OpenCode account does not clear the seed either: Deep stays the
+     * picked model until the user changes it.
      */
     suspend fun syncProvider() {
         if (synced) return
@@ -180,6 +186,11 @@ object DeepModels {
         if (Graph.catalog.model(ID, DEFAULT_MODEL) == null) return
         Vault.save()
         synced = true
+        // registration proven: the fresh-install seed is real now, light agent and bridge warm-up included
+        if (Graph.prefs.deepSeedPending && Graph.prefs.providerId == ID) {
+            Graph.prefs.deepSeedPending = false
+            OfflineModels.onModelPicked(ID)
+        }
         // warm the bridge only when a Deep model is already the pick, so the
         // first send does not also pay the one-time Node.js install
         if (Graph.prefs.providerId == ID) Graph.runtime.startDeep()

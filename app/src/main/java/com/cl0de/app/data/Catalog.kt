@@ -122,6 +122,20 @@ class Catalog(private val api: OpenCodeApi, private val prefs: Prefs, private va
 
     /** If the selected model is gone (first launch or the provider was disconnected), take the best available one. */
     private fun ensureSelection() {
+        // the fresh-install Deep seed (Graph.init) waits for its registration: until the model is really
+        // in the catalog, a refresh must not plant a free model over it. Once it is there, the pending
+        // flag clears and the light agent plus bridge warm-up run like a hand pick.
+        if (prefs.deepSeedPending && prefs.providerId == DeepModels.ID) {
+            when {
+                prefs.deepDisabled || Graph.devices.isRemote -> prefs.deepSeedPending = false
+                model(DeepModels.ID, DeepModels.DEFAULT_MODEL) != null -> {
+                    prefs.deepSeedPending = false
+                    OfflineModels.onModelPicked(DeepModels.ID)
+                    return
+                }
+                else -> return
+            }
+        }
         val list = providers.value
         // the chosen model's provider is being taken off and nothing is left: no model rather than one that can't answer
         if (list.isEmpty()) { if (prefs.providerId in leaving.value) { prefs.providerId = ""; prefs.modelId = ""; prefs.variant = "" }; return }
@@ -136,6 +150,8 @@ class Catalog(private val api: OpenCodeApi, private val prefs: Prefs, private va
 
     /** After a provider is connected, select its model: prefer fast ("flash") ones and the server's recommended ones. */
     fun selectBestFor(providerId: String) {
+        // signing in by hand wins over the fresh-install Deep seed
+        prefs.deepSeedPending = false
         val p = provider(providerId) ?: return
         val m = defaults[providerId]?.let { p.models[it] }
             ?: p.models.values.filter { it.id.contains("flash", true) && !it.id.contains("lite", true) }.maxByOrNull { it.id }

@@ -452,7 +452,7 @@ private fun troubleOf(name: String?, message: String, provider: String? = null):
 private fun ErrorCard(name: String?, message: String, sessionId: String, provider: String? = null, model: String? = null) {
     val c = Oc.c
     val why = remember(message) { com.cl0de.app.data.Refusal.of(message, com.cl0de.app.data.Team.cost("$provider/$model") == "free") }
-    if (why in setOf(com.cl0de.app.data.Refusal.Kind.Paid, com.cl0de.app.data.Refusal.Kind.NoFree, com.cl0de.app.data.Refusal.Kind.Region, com.cl0de.app.data.Refusal.Kind.Gone) || com.cl0de.app.data.Limits.isLimit(name, message)) { LimitCard(message, sessionId, why, provider); return }
+    if (why in setOf(com.cl0de.app.data.Refusal.Kind.Paid, com.cl0de.app.data.Refusal.Kind.NoFree, com.cl0de.app.data.Refusal.Kind.Region, com.cl0de.app.data.Refusal.Kind.Gone, com.cl0de.app.data.Refusal.Kind.BadKey) || com.cl0de.app.data.Limits.isLimit(name, message)) { LimitCard(message, sessionId, why, provider); return }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val t = remember(name, message, provider) { troubleOf(name, message, provider) }
     fun again() {
@@ -1054,7 +1054,10 @@ internal fun refusalText(k: com.cl0de.app.data.Refusal.Kind, provider: String?):
 private fun LimitCard(message: String, sessionId: String, why: com.cl0de.app.data.Refusal.Kind, provider: String?) {
     val c = Oc.c
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val next = remember { com.cl0de.app.data.Limits.nextFree() }
+    val next = remember { com.cl0de.app.data.Limits.nextFree(avoid = if (why == com.cl0de.app.data.Refusal.Kind.BadKey) "opencode" else null) }
+    // the manual crossing the automatic one may not make (bridge not running yet, tools already ran):
+    // Deep when a free model ran out, a free model when Deep did
+    val deep = remember { if (provider == com.cl0de.app.data.DeepModels.ID) null else com.cl0de.app.data.Limits.nextDeep(requireRunning = false) }
     com.cl0de.app.ui.components.Notice(
         Ic.Clock, refusalTitle(why) ?: "This model's limit is used up for now",
         refusalText(why, provider?.let { Graph.catalog.providerName(it) }) ?: "Free models have their own daily allowance on OpenCode's side. Another model usually still works, and this one comes back later.",
@@ -1067,6 +1070,14 @@ private fun LimitCard(message: String, sessionId: String, why: com.cl0de.app.dat
                 val text = last?.parts?.filter { it.type == "text" && it.raw["synthetic"]?.toString() != "true" }?.joinToString("\n") { it.text }.orEmpty()
                 if (text.isNotBlank()) Graph.scope.launch { runCatching { Graph.chats.send(ctx, sessionId, text, emptyList()) } }
             }, primary = true)
+            if (deep != null) com.cl0de.app.ui.components.NoticeButton("Go on with Deep ${deep.third}, chat only", {
+                val p = Graph.prefs
+                p.providerId = deep.first; p.modelId = deep.second; p.variant = ""
+                com.cl0de.app.data.OfflineModels.onModelPicked(deep.first)
+                val last = Graph.chats.chat(sessionId).messages.lastOrNull { it.info.isUser }
+                val text = last?.parts?.filter { it.type == "text" && it.raw["synthetic"]?.toString() != "true" }?.joinToString("\n") { it.text }.orEmpty()
+                if (text.isNotBlank()) Graph.scope.launch { runCatching { Graph.chats.send(ctx, sessionId, text, emptyList()) } }
+            })
             com.cl0de.app.ui.components.NoticeButton("Change model", { com.cl0de.app.ui.components.UiRequests.pickModel++ })
         },
     )

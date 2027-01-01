@@ -88,6 +88,10 @@ fun SetupScreen(rt: RuntimeState) {
                 else "Ubuntu and OpenCode go inside the app, once. About 110 MB, so Wi-Fi is better.",
                 size = 18.sp, color = if (failed) c.danger else c.textDim, lineHeight = 25.sp,
             )
+            if (failed && Graph.runtime.savedDownloadBytes() > 0) {
+                Spacer(Modifier.height(8.dp))
+                Txt("The saved part stays on the phone and the download carries on from there.", size = 15.sp, color = c.textDim, lineHeight = 21.sp)
+            }
             Spacer(Modifier.height(32.dp))
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 STAGES.forEachIndexed { i, (title, _) ->
@@ -111,12 +115,18 @@ fun SetupScreen(rt: RuntimeState) {
             }
             Spacer(Modifier.height(24.dp))
         }
+        // while downloading: a way to stop that keeps the saved piece (killing the app was the only one)
+        if (rt is RuntimeState.Installing && rt.step.startsWith("Downloading")) Box(
+            Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp).fillMaxWidth().height(48.dp).clip(Oc.pill).background(c.surface)
+                .tap { Graph.runtime.cancelInstall() },
+            contentAlignment = Alignment.Center,
+        ) { Txt("Stop", size = 16.sp, color = c.text) }
         // the main button, where the welcome had its own: only when there is something to press
         if (rt !is RuntimeState.Installing) Box(
             Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp).fillMaxWidth().height(56.dp).clip(Oc.pill).background(c.text)
                 .tap { Graph.scope.launch { Graph.runtime.install() } },
             contentAlignment = Alignment.Center,
-        ) { Txt(if (failed) "Try again" else "Set up", size = 17.sp, color = c.bg, weight = FontWeight.Medium) }
+        ) { Txt(if (failed && Graph.runtime.savedDownloadBytes() > 0) "Continue download" else if (failed) "Try again" else "Set up", size = 17.sp, color = c.bg, weight = FontWeight.Medium) }
     }
 }
 

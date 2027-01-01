@@ -2724,3 +2724,29 @@ How it sounds	Bunyinya
 The saved OpenCode key had expired, so it was removed. Sending again without an account.	Kunci OpenCode yang tersimpan sudah kedaluwarsa, jadi sudah dihapus. Mengirim lagi tanpa akun.
 The saved OpenCode key had expired	Kunci OpenCode yang tersimpan sudah kedaluwarsa
 It was removed, but the free model still refused. Reconnect your OpenCode account in Settings, or pick another model.	Kuncinya sudah dihapus, tapi model gratisnya tetap menolak. Sambungkan lagi akun OpenCode di Pengaturan, atau pilih model lain.
+This file is not a Cl0de backup.	File ini bukan backup Cl0de.
+This backup file is cut short. Nothing was changed.	File backup ini terpotong. Tidak ada yang diubah.
+This backup has too many files. Nothing was changed.	Backup ini punya terlalu banyak file. Tidak ada yang diubah.
+This backup was made by a newer Cl0de. Update the app first, nothing was changed.	Backup ini dibuat Cl0de yang lebih baru. Perbarui aplikasi dulu, tidak ada yang diubah.
+Deep credit is used up and no free model is available. Change the model to go on.	Kredit Deep habis dan tidak ada model gratis yang tersedia. Ganti model untuk lanjut.
+Free models are used up and Deep is not available. Change the model to go on.	Model gratis habis dan Deep tidak tersedia. Ganti model untuk lanjut.
+The downloaded file was damaged and has been thrown away for safety. Tap Try again to download it from the start.	File yang diunduh rusak dan sudah dibuang demi keamanan. Ketuk Coba lagi untuk mengunduh ulang dari awal.
+There is not enough storage space for setup. Free some space and try again, the saved download is not lost.	Ruang penyimpanan tidak cukup untuk penyiapan. Kosongkan ruang lalu coba lagi, unduhan yang tersimpan tidak hilang.
+Trying another server	Mencoba server lain
+Backup without keys	Backup tanpa kunci
+Chats, memory, skills and settings from the file replace the ones here completely, and the app restarts when it is done. Back up what is here first if you may want it back. Only restore a file you made yourself or fully trust: it carries settings and scripts the agent will run.	Chat, memori, skill, dan pengaturan dari file mengganti yang ada di sini sepenuhnya, dan aplikasi mulai ulang sesudahnya. Backup dulu yang ada di sini bila mungkin mau kembali. Hanya restore file buatan sendiri atau yang benar-benar dipercaya: isinya pengaturan dan skrip yang akan dijalankan agen.
+One file with everything: chats, memory, skills, projects and your settings. Restore it on another phone or after reinstalling. Caches, offline models and voice packs stay behind and download again there.	Satu file berisi semuanya: chat, memori, skill, proyek, dan pengaturanmu. Restore di HP lain atau sesudah pasang ulang. Cache, model offline, dan paket suara tidak ikut dan diunduh lagi di sana.
+Back up everything?	Backup semuanya?
+With keys (moving phones): the file holds your sign-ins, API keys, GitHub and SSH tokens and remote passwords, and it is not encrypted. Anyone who gets the file can use those accounts. Never send it through a chat or a public cloud.	Dengan kunci (pindah HP): file ini berisi login, API key, token GitHub dan SSH, serta password remote, dan tidak terenkripsi. Siapa pun yang memegang file bisa memakai akun itu. Jangan kirim lewat chat atau cloud publik.
+Full backup, with keys	Backup lengkap, dengan kunci
+Without keys: chats, memory, skills, projects and settings, but no sign-ins and no API keys. You sign in again on the other phone.	Tanpa kunci: chat, memori, skill, proyek, dan pengaturan, tetapi tanpa login dan API key. Kamu login lagi di HP lain.
+Progress off, Allow and Deny still arrive	Progres mati, Izinkan dan Tolak tetap datang
+What the agent is doing while the screen is off	Yang agen kerjakan saat layar mati
+Allow and Deny buttons	Tombol Izinkan dan Tolak
+When the agent needs your OK or asks a question, even with progress off	Saat agen butuh izinmu atau bertanya, walau progres mati
+Continue download	Lanjutkan unduhan
+The saved part stays on the phone and the download carries on from there.	Bagian yang tersimpan tetap di HP dan unduhan meneruskan dari situ.
+Server stopped	Server berhenti
+Session ended	Sesi berakhir
+Start again	Mulai lagi
+Close session	Tutup sesi

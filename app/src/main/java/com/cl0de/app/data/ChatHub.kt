@@ -407,8 +407,10 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                 if (t == "retry" && st != null) {
                     val a = st.obj("action")
                     retries.update { it + (id to RetryInfo(st.str("message") ?: "Retrying…", a?.str("label"), a?.str("link"), a?.str("title"), st.str("next")?.toLongOrNull())) }
+                    // heal first, always: a dead key fails every free model the same way, switching
+                    // models first would burn the whole chain on it
                     if (healBadKey(id, st.str("message").orEmpty())) Unit
-                    else if (Limits.leave(st.str("message").orEmpty(), st.str("attempt")?.toIntOrNull() ?: 1)) { if (Limits.final(st.str("message").orEmpty())) Limits.refused += prefs.providerId + "/" + prefs.modelId; hop(id, st.str("message").orEmpty()) }
+                    else if (Limits.leave(st.str("message").orEmpty(), st.str("attempt")?.toIntOrNull() ?: 1)) fallback(id, st.str("message").orEmpty())
                     // a 429 from Copilot is retried by OpenCode rather than failed
                     if (st.str("message")?.contains(ToolCallFix.COPILOT_CAPPED) == true && prefs.providerId == FreeModels.COPILOT_ID)
                         fallToFree(id, FreeModels.COPILOT_ID, "Copilot") // i18n-ignore
@@ -442,7 +444,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                 if (cut != null && cut in compacting) return
                 if (cut != null && msg != null && all.value[cut]?.parentID.isNullOrBlank() && isTooBig(msg) && shrinkAndGoOn(cut)) { toasts.tryEmit(I18n.t("The request got too big. Shortening the chat and going on")); return }
                 if (cut != null && msg != null && healBadKey(cut, msg)) return
-                if (cut != null && msg != null && moveOn(cut, msg)) return
+                if (cut != null && msg != null && fallback(cut, msg, fromError = true)) return
                 if (msg != null) toasts.tryEmit(readable(msg))
                 // Copilot's month is used up: carry on with the model that needs no account
                 val sid = p.str("sessionID")
@@ -593,7 +595,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
     private suspend fun sendOut(ctx: Context, sessionId: String, text: String, atts: List<Attachment>, keepParts: List<JsonObject>, internal: Boolean) {
         // a new message makes an undo final (OpenCode drops the reverted messages then)
         Rewind.undone.remove(sessionId)
-        if (!internal) { resent.remove(sessionId); ChatModels.sent(sessionId); continued.remove(sessionId); shrunk.remove(sessionId); resumed.remove(sessionId); hopped.remove(sessionId) }
+        if (!internal) { resent.remove(sessionId); ChatModels.sent(sessionId); continued.remove(sessionId); shrunk.remove(sessionId); resumed.remove(sessionId); hopped.remove(sessionId); crossed.remove(sessionId); badKeyHealed.remove(sessionId); badKeyFailed.remove(sessionId); exhaustedTold.remove(sessionId); prevSelection.remove(sessionId) }
         val typed = text
         val asked = System.currentTimeMillis()
         stalled.update { it - sessionId }
@@ -607,7 +609,27 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
         val modelSnap = prefs.modelId
         val variantSnap = prefs.variant
         val light = !Graph.devices.isRemote && (providerSnap == DeepModels.ID || providerSnap == OfflineModels.ID)
-        OfflineModels.ensureForSend(providerSnap, modelSnap)
+        try {
+            OfflineModels.ensureForSend(providerSnap, modelSnap)
+        } catch (e: Exception) {
+            // the Deep bridge itself is down: that never reaches the server, so no session.error will
+            // ever carry it to the fallback. Cross to a free agent model once and send the same text;
+            // the bubble is not made yet, so nothing doubles. Already crossed once (the fallback put
+            // us on Deep and its gate still fails): put the previous model back and say so, no bouncing.
+            if (providerSnap != DeepModels.ID || modelSnap == DeepModels.IMAGE_MODEL || Graph.devices.isRemote) throw e
+            if (sessionId in crossed) {
+                prevSelection.remove(sessionId)?.let { (pp, mm) -> prefs.providerId = pp; prefs.modelId = mm; prefs.variant = "" }
+                throw e
+            }
+            val cur = DeepModels.ID + "/" + modelSnap
+            val next = Limits.nextFree(tried = hopped[sessionId].orEmpty() + cur, needImage = atts.any { it.isImage }) ?: throw e
+            crossed += sessionId
+            hopped[sessionId] = hopped[sessionId].orEmpty() + cur
+            prefs.providerId = next.first; prefs.modelId = next.second; prefs.variant = ""
+            toasts.tryEmit("Deep isn't available, switched to ${next.third}, an agent model that can use tools")
+            sendOut(ctx, sessionId, text, atts, keepParts, internal = true)
+            return
+        }
         if (prefs.providerId != providerSnap || prefs.modelId != modelSnap)
             throw Exception(I18n.t("The model changed while sending. Send again."))
         // a Mega search: the risk notice on the first one, its instructions and web rules on every message.
@@ -958,22 +980,35 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
     /** Free models already tried for the last message of a chat ("provider/model"). */
     private val hopped = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
 
+    /** Chats that already crossed between Deep and the free agent models for this message of yours:
+     *  at most one crossing per message, so the chain can never bounce Deep to free to Deep. */
+    private val crossed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Chats where healing the dead Zen key was tried and refused again: the fallback then avoids OpenCode. */
+    private val badKeyFailed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Chats already told the chain is exhausted for this message, so retries don't repeat the toast. */
+    private val exhaustedTold = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** The free model in use before an automatic crossing to Deep, put back if Deep's gate then fails. */
+    private val prevSelection = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
+
     /**
      * The model took the message and says nothing at all: no error, no retry, only the dots. Three quarters of a minute
-     * without a single word, thought or step from a free one, and the next gets its turn.
+     * without a single word, thought or step from a free one, and the next gets its turn. Deep is exempt:
+     * its bridge legitimately runs for minutes (timeout plus credit refill), silence there is not failure.
      */
     private suspend fun watchSilence(id: String, repliesBefore: Int) {
+        if (prefs.providerId == DeepModels.ID) return
         val sent = chat(id).messages.lastOrNull { it.info.isUser }?.info?.time?.created
         delay(SILENCE)
         val c = chats[id] ?: return
+        if (prefs.providerId == DeepModels.ID) return
         if (statuses.value[id] != "busy" || stoppedByHand(id) || permissions.value.any { it.sessionID == id } || questions.value.any { it.sessionID == id }) return
         // another message went out since: that one has a watch of its own
         if (sent != null && (c.messages.lastOrNull { it.info.isUser }?.info?.time?.created ?: 0) > sent + 5_000) return
         val said = c.messages.filter { !it.info.isUser }.drop(repliesBefore).any { m -> m.parts.any { it.type == "tool" || it.text.isNotBlank() } }
-        if (!said) hop(id)
+        if (!said) fallback(id)
     }
 
-    /** What the hop says: the reason, when the model gave one. */
+    /** What a same-class switch says: the reason, when the model gave one. */
     private fun hopText(from: String, why: String, to: String) = when {
         Refusal.of(why, true) == Refusal.Kind.Region -> "$from isn't available in your country, switched to $to"
         Limits.isLimit(null, why) -> "$from's free limit is used up, switched to $to"
@@ -981,25 +1016,23 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
     }
 
     /**
-     * A free model refused for good (switched off, or closed for this country). That comes as an error rather than a
-     * retry, so nothing else would move on. True when another one takes over and the error needs no words.
+     * Which fallback class the picked model is in: Deep chat, a free agent model, or neither.
+     * A model you pay for or hold a subscription to is never swapped automatically, that is your
+     * choice to make; offline models and Pollinations stay out, and so does Deep's image model
+     * (its failures come back as reply text, and a picture task must not become a text task).
+     * Deep is classified by provider, never by cost: it has no cost in the config.
      */
-    private fun moveOn(id: String, msg: String): Boolean {
-        if (!Limits.final(msg)) return false
-        val cur = prefs.providerId + "/" + prefs.modelId
-        // the chat was on another model when it asked: the refusal isn't about the chosen one
-        chats[id]?.messages?.lastOrNull { it.info.isUser }?.info?.modelName?.let { if (it != prefs.modelId) return false }
-        Limits.refused += cur
-        if (!canHop(id) || Limits.nextFree(tried = hopped[id].orEmpty() + cur) == null) return false
-        Graph.scope.launch {
-            // the hop that led to this model may still be finishing
-            kotlinx.coroutines.withTimeoutOrNull(10_000) { while (switching) delay(50) }
-            if (prefs.providerId + "/" + prefs.modelId == cur) hop(id, msg)
-        }
-        return true
+    private fun fallbackClass(id: String): Int {
+        if (all.value[id]?.parentID?.isNotBlank() == true || MegaSearch.isMega(id)) return 0
+        val pid = prefs.providerId
+        if (pid == DeepModels.ID) return if (prefs.modelId == DeepModels.IMAGE_MODEL || Graph.devices.isRemote) 0 else 1
+        if (pid == OfflineModels.ID || pid == FreeModels.POLLINATIONS_ID) return 0
+        return if (Team.cost(pid + "/" + prefs.modelId) == "free") 2 else 0
     }
 
-    /** Messages already healed of a dead Zen key ("session@created"), so the resend can never loop. */
+    /** Chats already healed of a dead Zen key for this message of yours, so the resend can never loop.
+     *  Per chat, not per message id: the resend itself makes a new user message, and a key on that
+     *  would let a still-refused heal repeat forever. Cleared on your next message. */
     private val badKeyHealed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /**
@@ -1021,7 +1054,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
         val text = last.parts.filter { it.type == "text" && it.raw.str("synthetic") != "true" }.joinToString("\n") { it.text }
         val worked = list.drop(at + 1).any { m -> m.parts.any { it.type == "tool" || it.type == "text" && it.text.isNotBlank() } }
         if (!worked && text.isBlank()) return false
-        if (!badKeyHealed.add(id + "@" + (last.info.time.created))) return false
+        if (!badKeyHealed.add(id)) { badKeyFailed += id; return false }
         switching = true
         Graph.scope.launch {
             try {
@@ -1049,53 +1082,113 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
         return true
     }
 
-    private fun canHop(id: String): Boolean {
-        val cur = prefs.providerId + "/" + prefs.modelId
-        return prefs.providerId == "opencode" && Team.cost(cur) == "free" && all.value[id]?.parentID?.isNotBlank() != true && !MegaSearch.isMega(id) && (hopped[id].orEmpty() + cur).size <= 4
-    }
-
     /**
-     * A free OpenCode model hit its limit or doesn't answer: the task goes on with another free one, four at most
-     * per message of yours. What the agent has already done stays: then it is told to continue, and only a message
-     * nothing was done for is sent again. A model you pay for is never swapped, that is your choice to make.
+     * The one fallback funnel, both ways. Deep out of credit (or not answering) goes to a free agent
+     * model; free models used up go to another free one, then Copilot, and only then across to Deep,
+     * which spends DeepChat credit and has no tools. At most one class crossing and four free models
+     * per message of yours; [tried] holds both classes so it cannot bounce. What the agent already
+     * did stays: then it is told to continue, and only a message nothing was done for is sent again.
+     * Crossing down to Deep after tools already ran never happens automatically (its light agent is
+     * told to refuse tool work and the tool history means nothing to it): the limit card offers it.
+     * True when the fallback takes over and the error needs no other words. [fromError]: a session
+     * error only enters here when it is final or a used-up allowance, other errors keep their card.
      */
-    private fun hop(id: String, why: String = "") {
+    private fun fallback(id: String, why: String = "", fromError: Boolean = false): Boolean {
+        if (switching) return false
+        val cls = fallbackClass(id)
+        if (cls == 0) return false
+        if (fromError && !Limits.final(why) && !Limits.isLimit(null, why)) return false
         val cur = prefs.providerId + "/" + prefs.modelId
-        if (switching || !canHop(id)) return
-        val from = Graph.catalog.providers.value.firstOrNull { it.id == prefs.providerId }?.models?.get(prefs.modelId)?.name?.ifBlank { null } ?: prefs.modelId
+        val list = chats[id]?.messages ?: return false
+        val at = list.indexOfLast { it.info.isUser }
+        val last = list.getOrNull(at) ?: return false
+        // the chat was on another model when it asked: the refusal isn't about the chosen one,
+        // and a model you switched to yourself is never taken away
+        last.info.modelName?.let { if (it != prefs.modelId) return false }
         val tried = hopped[id].orEmpty() + cur
+        val needImage = last.parts.any { it.type == "file" && it.raw.str("mime")?.startsWith("image/") == true }
+        val workedTool = list.drop(at + 1).any { m -> m.parts.any { it.type == "tool" } }
+        if (Limits.final(why)) Limits.refused += cur
+        var next: Triple<String, String, String>? = null
+        var copilot = false
+        var crossing = false
+        if (cls == 1) {
+            // gone or closed for this country is about this one Deep model: one other Deep model may
+            // answer. Credit is the account's, another Deep model does not heal it: straight to free.
+            if (Limits.final(why) && tried.count { it.startsWith(DeepModels.ID + "/") } <= 1)
+                next = Limits.nextDeep(tried = tried, needImage = needImage)
+            if (next == null && id !in crossed) {
+                next = Limits.nextFree(tried = tried, needImage = needImage)
+                crossing = next != null
+            }
+        } else {
+            if (tried.count { !it.startsWith(DeepModels.ID + "/") } <= 4)
+                next = Limits.nextFree(avoid = if (id in badKeyFailed) "opencode" else null, tried = tried, needImage = needImage)
+            if (next == null && FreeModels.copilotWanted()) copilot = true
+            if (next == null && !copilot && id !in crossed && !workedTool) {
+                next = Limits.nextDeep(tried = tried, needImage = needImage)
+                crossing = next != null
+            }
+        }
+        if (next == null && !copilot) {
+            // the chain is exhausted: say so once instead of leaving OpenCode retrying in silence.
+            // A turn that already ran tools keeps its error card, which offers Deep by hand.
+            if (workedTool && cls == 2) return false
+            if (exhaustedTold.add(id)) toasts.tryEmit(I18n.t(
+                if (cls == 1) "Deep credit is used up and no free model is available. Change the model to go on."
+                else "Free models are used up and Deep is not available. Change the model to go on."))
+            return true
+        }
+        val from = Graph.catalog.providers.value.firstOrNull { it.id == prefs.providerId }?.models?.get(prefs.modelId)?.name?.ifBlank { null } ?: prefs.modelId
+        val toDeep = next?.first == DeepModels.ID
         switching = true
         Graph.scope.launch {
             try {
-                val list = chats[id]?.messages ?: return@launch
-                val at = list.indexOfLast { it.info.isUser }
-                val last = list.getOrNull(at) ?: return@launch
-                // the chat still runs on a model you have already switched away from: your choice wins
-                last.info.modelName?.let { if (it != prefs.modelId) return@launch }
+                if (prefs.providerId + "/" + prefs.modelId != cur) return@launch
                 val text = last.parts.filter { it.type == "text" && it.raw.str("synthetic") != "true" }.joinToString("\n") { it.text }
                 val worked = list.drop(at + 1).any { m -> m.parts.any { it.type == "tool" || it.type == "text" && it.text.isNotBlank() } }
-                val next = Limits.nextFree(tried = tried)
-                if (next == null) {
-                    if (!(FreeModels.copilotWanted() && FreeModels.enableCopilot())) return@launch
-                    toasts.tryEmit("The model isn't answering, switched to GitHub Copilot")
+                if (copilot) {
+                    if (!FreeModels.enableCopilot()) return@launch
+                    hopped[id] = tried + (FreeModels.COPILOT_ID + "/" + FreeModels.COPILOT_DEFAULT)
+                    toasts.tryEmit(I18n.t("The model isn't answering, switched to GitHub Copilot"))
                 } else {
-                    prefs.providerId = next.first; prefs.modelId = next.second; prefs.variant = ""
-                    toasts.tryEmit(hopText(from, why, next.third))
+                    val n = next!!
+                    if (crossing) {
+                        crossed += id
+                        if (toDeep) prevSelection[id] = prefs.providerId to prefs.modelId
+                    }
+                    prefs.providerId = n.first; prefs.modelId = n.second; prefs.variant = ""
+                    hopped[id] = tried
+                    toasts.tryEmit(when {
+                        crossing && toDeep -> "Free models are used up, switched to Deep ${n.third}, chat only without tools"
+                        crossing && Refusal.of(why, true) == Refusal.Kind.FreeCap -> "Deep credit is used up, switched to ${n.third}, an agent model that can use tools"
+                        crossing -> "Deep isn't answering, switched to ${n.third}, an agent model that can use tools"
+                        else -> hopText(from, why, n.third)
+                    })
                 }
-                hopped[id] = tried
-                if (worked || text.isBlank()) {
-                    abortAndWait(id, session(id)?.directory)
-                    send(Graph.app, id, I18n.t("Continue from where you stopped."), emptyList(), internal = true)
-                } else edit(Graph.app, id, last, text, emptyList(), internal = true)
+                retries.update { it - id }
+                lastError.remove(id)
+                when {
+                    // down to Deep: the original words again, never "continue" (nothing was done with
+                    // tools, that case never crosses), so Deep answers the message itself
+                    toDeep -> edit(Graph.app, id, last, text, emptyList(), internal = true)
+                    worked || text.isBlank() -> {
+                        abortAndWait(id, session(id)?.directory)
+                        send(Graph.app, id, I18n.t("Continue from where you stopped."), emptyList(), internal = true)
+                    }
+                    else -> edit(Graph.app, id, last, text, emptyList(), internal = true)
+                }
             } catch (e: Exception) {
                 toasts.tryEmit(e.message ?: "Could not switch the model")
             } finally { switching = false }
         }
+        return true
     }
 
     /**
-     * Copilot answered with a limit: go on with a free model of another provider (Copilot when signed in)
-     * and resend the last message. With none, the retry card stays and offers the free options.
+     * Copilot answered with a limit: go on with a free model of another provider and resend the last
+     * message, as an internal send so the tried list survives and it cannot bounce back to Copilot.
+     * With none, the retry card stays and offers the free options.
      */
     private fun fallToFree(id: String, capped: String, name: String) {
         if (switching) return
@@ -1105,13 +1198,15 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                 val last = chats[id]?.messages?.lastOrNull { it.info.isUser } ?: return@launch
                 val text = last.parts.filter { it.type == "text" && it.raw.str("synthetic") != "true" }.joinToString("\n") { it.text }
                 if (text.isBlank()) return@launch
-                val next = com.cl0de.app.data.Limits.nextFree(avoid = capped)
+                val cur = prefs.providerId + "/" + prefs.modelId
+                val next = Limits.nextFree(avoid = capped, tried = hopped[id].orEmpty() + cur)
                 when {
                     next != null -> { prefs.providerId = next.first; prefs.modelId = next.second; prefs.variant = ""; toasts.tryEmit("$name's free limit is used up, switched to ${next.third}") }
                     capped != FreeModels.COPILOT_ID && FreeModels.copilotWanted() && FreeModels.enableCopilot() -> toasts.tryEmit("$name's free limit is used up, switched to GitHub Copilot")
                     else -> return@launch
                 }
-                edit(Graph.app, id, last, text, emptyList())
+                hopped[id] = hopped[id].orEmpty() + cur
+                edit(Graph.app, id, last, text, emptyList(), internal = true)
             } catch (e: Exception) {
                 toasts.tryEmit(e.message ?: "Could not switch the model")
             } finally { switching = false }

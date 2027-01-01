@@ -39,6 +39,7 @@ object DrawerSections {
     val all get() = listOf(
         Section("scheduled", "Scheduled tasks", Ic.Clock2, Route.Scheduled),
         Section("devices", "Remote devices", Ic.Laptop, Route.Code),
+        Section("terminal", "Terminal", Ic.Terminal, Route.Terminal),
         Section("projects", "Projects", Ic.Folder, Route.Projects),
         Section("artifacts", "Artifacts", Ic.Puzzle, Route.Artifacts),
         Section("memory", "Memory", Ic.Sparkle, Route.Memory),

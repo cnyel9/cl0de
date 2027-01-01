@@ -11,3 +11,6 @@
 
 # tinyasr finds its Kotlin side by name (native/ears)
 -keep class almost.ears.Native { *; }
+
+# vendored Termux terminal (see NOTICE.md): JNI finds its methods by name, R8 must not rename them
+-keep class com.termux.** { *; }

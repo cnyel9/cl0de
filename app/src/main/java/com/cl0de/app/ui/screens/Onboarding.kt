@@ -399,7 +399,13 @@ private fun AccessStep() {
     // "Allow all": Android's own questions one after another, each asked once; coming back from one opens the next
     val queue = remember { ArrayDeque<() -> Unit>() }
     onBack[0] = { if (!asking) queue.removeFirstOrNull()?.invoke() }
-    fun askNotif() { ctx.openIn(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
+    fun askNotif() {
+        // Android 13+ grants notifications through its own runtime question; the settings page is the
+        // fallback for older versions and for a refusal that stuck
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+            Graph.prefs.notifyAsked = true; asking = true; ask.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+        } else ctx.openIn(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+    }
     fun askBattery() { @Suppress("BatteryLife") ctx.openIn(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))) }
     fun askVendor() { prefs.autostartAsked = true; com.cl0de.app.runtime.Vendor.open(ctx) }
     fun askAll() {
@@ -423,7 +429,7 @@ private fun AccessStep() {
             Access(Ic.Zap, "Keep working in the background", "So long tasks don't stop when the screen is off", battery) {
                 askBattery()
             }
-            if (vendor) Access(Ic.Refresh, "Autostart", "This phone stops apps by itself. Turn the switch on for Cl0de", prefs.autostartAsked) { askVendor() }
+            if (vendor) Access(Ic.Refresh, "Autostart", "This phone stops apps by itself. Turn the switch on for Cl0de", prefs.autostartAsked, grantedText = "Opened") { askVendor() }
             if (Graph.paths.localSupported) Access(Ic.Folder, "Files on this phone", "The agent opens and changes your downloads, photos and documents right where they are", files) { askFiles() }
             Access(Ic.Mic, "Microphone", "Dictation", has(Manifest.permission.RECORD_AUDIO)) { asking = true; ask.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
             Row(
@@ -442,7 +448,7 @@ private fun AccessStep() {
 }
 
 @Composable
-private fun Access(icon: ImageVector, title: String, sub: String, granted: Boolean, onAsk: () -> Unit) {
+private fun Access(icon: ImageVector, title: String, sub: String, granted: Boolean, grantedText: String = "On", onAsk: () -> Unit) {
     val c = Oc.c
     Row(
         Modifier.fillMaxWidth().clip(Oc.round(18.dp)).background(c.surface).border(1.dp, c.border, Oc.round(18.dp)).padding(16.dp),
@@ -454,7 +460,7 @@ private fun Access(icon: ImageVector, title: String, sub: String, granted: Boole
             Txt(sub, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
         }
         Spacer(Modifier.width(10.dp))
-        if (granted) Row(verticalAlignment = Alignment.CenterVertically) { Ico(Ic.Check, tint = c.ok, size = 17.dp); Spacer(Modifier.width(4.dp)); Txt("On", size = 14.sp, color = c.ok) }
+        if (granted) Row(verticalAlignment = Alignment.CenterVertically) { Ico(Ic.Check, tint = c.ok, size = 17.dp); Spacer(Modifier.width(4.dp)); Txt(grantedText, size = 14.sp, color = c.ok) }
         else Box(Modifier.clip(Oc.pill).background(c.text).tap(onClick = onAsk).padding(horizontal = 16.dp, vertical = 8.dp)) { Txt("Allow", size = 14.sp, color = c.bg, weight = FontWeight.Medium) }
     }
 }

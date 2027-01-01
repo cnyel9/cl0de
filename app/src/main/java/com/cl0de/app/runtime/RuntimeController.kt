@@ -146,18 +146,50 @@ class RuntimeController(
 
     // ---------- install ----------
 
+    /** "Stop" on the setup screen: cuts the download, the saved piece stays for Continue. */
+    fun cancelInstall() = Downloader.cancel()
+
+    /** The saved download piece, for the setup screen's Continue button. */
+    fun savedDownloadBytes(): Long = Downloader.savedBytes(paths.downloads)
+
+    /**
+     * A setup failure in words a person can act on, with how much is already saved: the raw exception
+     * ("UnknownHostException", a url with an HTTP code) stays in the log. The English text is what the
+     * setup screen translates, numbers and all.
+     */
+    private fun installError(e: Throwable): String {
+        val mb = (savedDownloadBytes() / 1_000_000.0).let { if (it >= 1) "%.0f".format(it) else "%.1f".format(it) }
+        val m = e.message.orEmpty()
+        return when {
+            e is Downloader.Cancelled -> "Download stopped. $mb MB is saved, continue to carry on from there."
+            m.contains("Checksum mismatch") -> "The downloaded file was damaged and has been thrown away for safety. Tap Try again to download it from the start."
+            m.contains("No space", true) -> "There is not enough storage space for setup. Free some space and try again, the saved download is not lost."
+            Regex("HTTP 5\\d\\d").containsMatchIn(m) -> "The download servers are having trouble. $mb MB is saved, continue again in a little while."
+            e is java.io.IOException -> "The connection dropped during the download. $mb MB is saved, continue to carry on from there, not from the start."
+            else -> m.ifBlank { e.javaClass.simpleName }
+        }
+    }
+
     suspend fun install() = withContext(Dispatchers.IO) {
         if (installing || !paths.localSupported) return@withContext
         installing = true
+        Downloader.resetCancel()
         try {
             step("Preparing", null)
+            paths.downloads.mkdirs()
+            if (!paths.rootfsReady && paths.downloads.usableSpace in 1 until 400_000_000L)
+                throw java.io.IOException("No space for setup") // i18n-ignore
             paths.libDir.mkdirs()
             File(paths.nativeDir, "libtalloc.so").copyTo(File(paths.libDir, "libtalloc.so.2"), overwrite = true)
 
             if (!paths.rootfsReady) {
                 val tgz = File(paths.downloads, "ubuntu-base.tar.gz")
                 step("Downloading Ubuntu", 0f)
-                Downloader.fetchAny((listOf(ROOTFS_URL) + ROOTFS_MIRRORS).map { Downloader.Source(it, ROOTFS_SHA) }, tgz) { d, t -> step("Downloading Ubuntu", frac(d, t), mb(d, t)) }
+                var mirror = ""
+                Downloader.fetchAny((listOf(ROOTFS_URL) + ROOTFS_MIRRORS).map { Downloader.Source(it, ROOTFS_SHA) }, tgz,
+                    onSource = { if (it > 0) mirror = I18n.t("Trying another server") }) { d, t ->
+                    step("Downloading Ubuntu", frac(d, t), listOf(mirror, mb(d, t)).filter { it.isNotBlank() }.joinToString(", "))
+                }
                 step("Unpacking Ubuntu", 0f)
                 paths.rootfs.deleteRecursively()
                 val r = TarExtractor.extract(tgz, paths.rootfs) { d, t -> step("Unpacking Ubuntu", frac(d, t)) }
@@ -169,12 +201,15 @@ class RuntimeController(
             Vault.restore()
             installOpencode(OC_VERSION, OC_URL_OR(OC_VERSION), OC_SHA)
             smokeTest()
+            // the archive stays until the smoke test passes: a failed check must not mean downloading
+            // OpenCode again from nothing on the next try
+            File(paths.downloads, "opencode-$OC_VERSION.tar.gz").delete()
 
             prefs.runtimeReady = true
             state.value = RuntimeState.Stopped
         } catch (e: Throwable) {
             logLine("Install failed: ${e.message}") // i18n-ignore
-            state.value = RuntimeState.InstallFailed(e.message ?: e.javaClass.simpleName)
+            state.value = RuntimeState.InstallFailed(installError(e))
         } finally {
             installing = false
         }
@@ -209,7 +244,11 @@ class RuntimeController(
     private fun installOpencode(version: String, url: String, sha: String?) {
         val tgz = File(paths.downloads, "opencode-$version.tar.gz")
         step("Downloading OpenCode $version", 0f)
-        Downloader.fetchAny(listOf(Downloader.Source(url, sha)) + (if (version == OC_VERSION) ocNpm(version).map { Downloader.Source(it, OC_NPM_SUM) } else emptyList()), tgz) { d, t -> step("Downloading OpenCode $version", frac(d, t), mb(d, t)) }
+        var mirror = ""
+        Downloader.fetchAny(listOf(Downloader.Source(url, sha)) + (if (version == OC_VERSION) ocNpm(version).map { Downloader.Source(it, OC_NPM_SUM) } else emptyList()), tgz,
+            onSource = { if (it > 0) mirror = I18n.t("Trying another server") }) { d, t ->
+            step("Downloading OpenCode $version", frac(d, t), listOf(mirror, mb(d, t)).filter { it.isNotBlank() }.joinToString(", "))
+        }
         step("Installing OpenCode", 0f)
         val tmp = File(paths.downloads, "oc-extract")
         tmp.deleteRecursively()
@@ -220,7 +259,7 @@ class RuntimeController(
         bin.copyTo(paths.opencodeBin, overwrite = true)
         paths.opencodeBin.setExecutable(true, false)
         tmp.deleteRecursively()
-        tgz.delete()
+        // tgz is deleted by install() after the smoke test, not here
         prefs.opencodeVersion = version
     }
 
@@ -581,6 +620,31 @@ class RuntimeController(
         ContextCompat.startForegroundService(app, Intent(app, ServerService::class.java).setAction(ServerService.ACTION_START))
     }
 
+    /**
+     * Restart from the terminal panel and elsewhere: a planned kill the supervise loop picks up at once.
+     * Not stop-then-start from the UI: stopServer is asynchronous and a fast start can land in the old
+     * service, whose loop then exits and leaves the server dead in silence.
+     */
+    fun restartServer() {
+        when (state.value) {
+            is RuntimeState.Running, is RuntimeState.Starting, is RuntimeState.Crashed -> {
+                val p = process
+                if (p == null) startServer() else { planned = true; state.value = RuntimeState.Starting; kill(p) }
+            }
+            is RuntimeState.Stopped -> startServer()
+            else -> Unit // NotInstalled / Installing / InstallFailed: the setup screen owns those
+        }
+    }
+
+    /** A terminal session is alive: swiping the app away must not rest the server under it. */
+    @Volatile var terminalAlive = false
+
+    /** The proot argv for the terminal session (the same spawn the guest commands use). */
+    fun prootArgv(guestArgv: List<String>, cwd: String = "/root", extraEnv: Map<String, String> = emptyMap()): List<String> = proot.build(guestArgv, cwd, extraEnv)
+
+    /** The host environment proot itself needs; a PTY child replaces its environment, so this must ride along. */
+    fun prootEnv(): Map<String, String> = proot.env()
+
     fun stopServer() {
         stopLlama()
         userStopped = true
@@ -595,7 +659,7 @@ class RuntimeController(
         private set
 
     /** Something still needs the server with the app closed: work in a chat, a connector, a task by the clock, a command. */
-    fun needed(): Boolean = api.busy || guests.get() > 0 ||
+    fun needed(): Boolean = api.busy || guests.get() > 0 || terminalAlive ||
         deepState.value is DeepState.Running || llamaState.value is LlamaState.Running ||
         Integrations.running.values.any { it.isAlive } ||
         Scheduler.tasks.value.any { it.enabled }

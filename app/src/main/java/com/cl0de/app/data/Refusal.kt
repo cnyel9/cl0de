@@ -15,6 +15,10 @@ object Refusal {
             // before "model not supported": Google and OpenAI name the country in the same breath
             Regex("not (available|supported) in your (country|region|location)|location is not supported|unsupported_country").containsMatchIn(m) -> Kind.Region // i18n-ignore
             has("free usage") -> Kind.FreeCap // i18n-ignore
+            // DeepChat's own word when its credit is gone (the bridge forwards it as a 402): a used-up
+            // allowance the fallback can leave, not a paid model missing money. Before the Paid branch,
+            // whose "insufficient credit" would otherwise swallow the plural too.
+            has("insufficient_credits", "insufficient credits") -> Kind.FreeCap // i18n-ignore
             // Zen's word for a stored console key that expired or died in the console migration:
             // the key itself is refused, not the model and not the allowance
             has("invalid credential") -> Kind.BadKey // i18n-ignore

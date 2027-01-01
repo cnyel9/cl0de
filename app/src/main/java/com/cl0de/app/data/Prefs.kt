@@ -22,6 +22,17 @@ class Prefs(ctx: Context) {
             if (was != null && (was == old || was == old + "reflect")) sp.edit().remove("drawer_sections").apply()
             sp.edit().putBoolean("menu_2026_12", true).apply()
         }
+        // the Terminal joined the side menu in 0.1.1 test3: a stored menu from before gets it once,
+        // after Remote devices; hiding it again in Side menu then sticks
+        if (!sp.getBoolean("menu_terminal_2027", false)) runCatching {
+            val cur = sp.getString("drawer_sections", null)?.split(',')?.filter { it.isNotBlank() }?.toMutableList()
+            if (cur != null && "terminal" !in cur) {
+                val at = cur.indexOf("devices")
+                cur.add(if (at >= 0) at + 1 else 0, "terminal")
+                sp.edit().putString("drawer_sections", cur.joinToString(",")).apply()
+            }
+            sp.edit().putBoolean("menu_terminal_2027", true).apply()
+        }
         // quick replies, borrowed looks and the mascot's own vibration are gone: drop what they kept. The chat background
         // was gone too for a while and is back (fix-2); what it kept before then is dropped here once
         if (!sp.getBoolean("trimmed_2026_12b", false)) runCatching {
@@ -70,7 +81,7 @@ class Prefs(ctx: Context) {
     }
 
     // Side menu: its sections in order (hidden ones are left out), then what the chat list shows
-    var drawerSections by str("drawer_sections", "devices,memory,mascot")
+    var drawerSections by str("drawer_sections", "devices,terminal,memory,mascot")
     // the last 12, then "Show more" under them, like the Claude app
     var drawerRecent by str("drawer_recent", "12")
     var drawerByDay by bool("drawer_by_day", true)
@@ -189,6 +200,8 @@ class Prefs(ctx: Context) {
     var language by str("language", "id")         // system | en | ru: the app's own words
     var enterKeyModeValue by str("enter_key_mode", "physical")  // physical | always | never: what Enter does in the chat input
     var accessBannerHidden by bool("access_banner_hidden", false)  // dismissed the hint about background work and notifications
+    var accessBannerHiddenAt by lng("access_banner_hidden_at", 0L) // when; without the battery exemption it returns after a week
+    var notifyAsked by bool("notify_asked", false)        // the runtime notification permission was asked once
     // the Cl0de mascot: the "Cl0de" tab in settings
     var mascotOn by bool("mascot_on", true)
     /** The mascot follows the app's own vibration switch. */
@@ -232,7 +245,8 @@ class Prefs(ctx: Context) {
     var pictures by str("pictures", "free")              // who draws for generate_image: free, google, openai, openrouter or off
     var phoneToken by str("phone_token", "")
     var phoneToolsOff by str("phone_tools_off", "")      // disabled tools, comma-separated
-    var liveNotify by bool("live_notify", true)          // notification with work progress and permission buttons
+    var liveNotify by bool("live_notify", true)          // notification with work progress on the lock screen
+    var askNotify by bool("ask_notify", true)            // Allow / Deny and question notifications, apart from the progress one
     var questionAuto by bool("question_auto", true)      // a question nobody answers for 10 minutes: the agent picks itself
     var busyIds by str("busy_ids", "")                   // sessions that were running at the last known state
     var interruptedIds by str("interrupted_ids", "")     // tasks cut off by a server stop
@@ -331,6 +345,10 @@ class Prefs(ctx: Context) {
     var agentBeforeOffline by str("agent_before_offline", "")
     /** The user disconnected Deep in Providers: auto-registration stays off (set only by DeepModels.disable). */
     var deepDisabled by bool("deep_disabled", false)
+    /** A fresh install seeded Deep as the first model (Graph.init) and its registration is not proven yet:
+     *  the catalog must not replace the seed with a free model that merely registered first. Cleared when
+     *  Deep shows in the catalog, or when the user picks a model or signs in by hand. */
+    var deepSeedPending by bool("deep_seed_pending", false)
     /** The ggml backend way that last worked for llama-server/llama-bench; "" = auto first. */
     var llamaBackend by str("llama_backend", "")
     /** Offline speed-test results per model id, JSON {id: [prompt tok/s, write tok/s]}. */

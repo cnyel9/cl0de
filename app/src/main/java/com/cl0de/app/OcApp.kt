@@ -12,6 +12,7 @@ import com.cl0de.app.api.EventHub
 import com.cl0de.app.api.OpenCodeApi
 import com.cl0de.app.data.Brain
 import com.cl0de.app.data.Catalog
+import com.cl0de.app.data.DeepModels
 import com.cl0de.app.data.LiveNotify
 import com.cl0de.app.data.PhoneBridge
 import com.cl0de.app.data.PhoneControl
@@ -91,6 +92,20 @@ object Graph {
         if (!paths.localSupported) {
             prefs.loginSeen = true
             if (!prefs.welcomeOffered) { if (prefs.userName.isBlank()) prefs.onboarded = false; prefs.welcomeOffered = true }
+        }
+        // a fresh install starts on Deep (chat, no account needed): seeded here, synchronously, because
+        // Deep registers with the server asynchronously and the catalog's first refresh would otherwise
+        // plant a free model before Deep ever appears. deepSeedPending guards the seed until registration
+        // is proven (Catalog.ensureSelection, DeepModels.syncProvider). Every condition keeps an existing
+        // user untouched: onboarded, a model or default already chosen (also what an Auto Backup restore
+        // brings back), signed in, Deep disconnected by hand, or a phone without a local server.
+        if (!prefs.onboarded && paths.localSupported && !prefs.hasModel && prefs.defaultModel.isBlank() &&
+            !prefs.deepDisabled && prefs.signedIn.isBlank()) {
+            prefs.providerId = DeepModels.ID
+            prefs.modelId = DeepModels.DEFAULT_MODEL
+            prefs.variant = ""
+            prefs.defaultModel = DeepModels.ID + "\t" + DeepModels.DEFAULT_MODEL + "\t"
+            prefs.deepSeedPending = true
         }
         events = EventHub(api, runtime)
         chats = ChatHub(api, events, prefs)

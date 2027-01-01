@@ -15,6 +15,14 @@ class MainActivity : ComponentActivity() {
         // no saved state: the app was started fresh, not brought back from the background
         if (savedInstanceState == null) com.cl0de.app.ui.NavMemory.startFresh()
         setContent { OcTheme { OcRoot() } }
+        // notifications carry progress, Allow / Deny and finished answers while the screen is off, and
+        // Android 13+ only grants them when asked at runtime: asked once here, the banner and Settings
+        // remain the way back if it was refused
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !Graph.prefs.notifyAsked &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Graph.prefs.notifyAsked = true
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41)
+        }
         com.cl0de.app.ui.ScreenGuard.apply(this)
         handle(intent)
     }

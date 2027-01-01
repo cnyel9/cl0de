@@ -23,6 +23,10 @@ jobs:
       - name: Speech to text (tinyasr)
         run: native/ears/android.sh
 
+      # PTY for the terminal; without libtermux.so the terminal screen would crash on open
+      - name: Terminal PTY (termux)
+        run: native/pty/android.sh
+
       # Fixed signing key from a secret: the same key every build, so a new APK
       # installs over the previous one instead of being rejected by Android.
       - name: Signing key
