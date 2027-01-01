@@ -98,6 +98,10 @@ object AppControl {
                 Team.play(v)
                 Graph.scope.launch { Team.sync(force = Graph.chats.statuses.value.isEmpty()) }
             },
+            choice("orchestra_thinking", "How deep the players think", "Orchestra", Levels.FOR_PLAYERS, { p.teamThinking }) { v ->
+                p.teamThinking = v
+                Graph.scope.launch { Team.sync(force = Graph.chats.statuses.value.isEmpty()) }
+            },
             switch("brief_replies", "Brief, and checks every step", "Orchestra", { p.brainStyle }) { p.brainStyle = it; Brain.writeSettings() },
             choice("command_limit", "Time limit for commands", "Orchestra", com.cl0de.app.ui.screens.COMMAND_LIMITS, { p.commandMinutes }) { p.commandMinutes = it; Brain.writeSettings() },
             choice("pictures", "Pictures", "Orchestra", com.cl0de.app.ui.screens.PICTURES, { p.pictures },

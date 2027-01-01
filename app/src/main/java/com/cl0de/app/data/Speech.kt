@@ -10,12 +10,19 @@ object Speech {
     val languages = listOf(
         "" to "Auto (the language you type in)", "ru-RU" to "Русский", "en-US" to "English", "uk-UA" to "Українська",
         "be-BY" to "Беларуская", "kk-KZ" to "Қазақ", "de-DE" to "Deutsch", "fr-FR" to "Français", "es-ES" to "Español",
-        "it-IT" to "Italiano", "pl-PL" to "Polski", "pt-BR" to "Português", "id-ID" to "Bahasa Indonesia", "tr-TR" to "Türkçe", "zh-CN" to "中文", "ja-JP" to "日本語",
+        "it-IT" to "Italiano", "pl-PL" to "Polski", "pt-BR" to "Português", "id" to "Bahasa Indonesia", "tr-TR" to "Türkçe", "zh-CN" to "中文", "ja-JP" to "日本語",
     )
 
-    fun label(): String = languages.firstOrNull { it.first == Graph.prefs.speechLang }?.second ?: Graph.prefs.speechLang
+    /** All of them: the system's and the ones only the phone's own recognition knows. */
+    fun all(): List<Pair<String, String>> = if (!almost.ears.Ears.available) languages else
+        languages + almost.ears.Packs.codes.filter { c -> c != "ku" && languages.none { almost.ears.Packs.code(it.first) == c } }.map { it to almost.ears.Packs.title(it) }.sortedBy { it.second }
+
+    fun label(): String = Graph.prefs.speechLang.let { l -> languages.firstOrNull { it.first == l || (l == "id-ID" && it.first == "id") }?.second ?: almost.ears.Packs.title(l) }
 
     fun tag(): String = Graph.prefs.speechLang.ifBlank { auto() }
+
+    /** The tag Android's recognizer wants: Indonesian is stored as plain "id" for the tinyasr pack. */
+    private fun fullTag(): String = if (tag() == "id") "id-ID" else tag()
 
     /**
      * "Auto" is the language the person actually speaks, not the phone's menus: many keep the phone in
@@ -41,15 +48,15 @@ object Speech {
     fun recognizerIntent(preferOffline: Boolean = false): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag())
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, tag())
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, fullTag())
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, fullTag())
         .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
         .apply {
             // Android 14+: the recognizer may follow the speaker between their language and English
             if (android.os.Build.VERSION.SDK_INT >= 34) {
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
                 putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
-                putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, arrayListOf(tag(), "en-US").distinct().let { ArrayList(it) })
+                putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, arrayListOf(fullTag(), "en-US").distinct().let { ArrayList(it) })
             }
         }
 

@@ -91,7 +91,6 @@ Download model
 Download of ${dest.name} failed after $maxAttempts attempts: ${lastError?.message}
 Downloading model
 Downloading the engine
-Downloading voice model… $pct%
 Engine ready
 Engine setup failed, check the connection and try again
 Extreme 1-bit quantization: a very small file for a 1.7B model, quality below the Q4 class, fits the tightest phones.
@@ -148,9 +147,7 @@ Node.js install failed (exit $code)
 Node.js install finished but node is still not on the guest PATH
 Node.js is not in the environment yet, installing it (one time)…
 Node.js is ready: $found
-Nothing was heard
 Offline Models
-Offline dictation needs the Whisper voice model (about 104 MB), downloaded just once. Download it now?
 Phi-4 Mini
 Qwen3 0.6B
 Qwen3 1.7B
@@ -196,7 +193,6 @@ The speech recognition service ran into a problem, please try again later
 The strongest chat, coding and math quality in the small class, multilingual; the trade-off is more slowness on weak phones.
 This Deep model is no longer in the catalog. Pick another Deep model in the model picker.
 This offline model isn't downloaded yet. Open Settings, Offline Models, to download it.
-Transcribing…
 Unexpected Content-Range: $range
 Voice model ready, offline dictation is on
 XHToken/Spark-X2.5-1.7B-GGUF
@@ -291,3 +287,4 @@ Unreachable, check the internet connection
 Connection problem
 Repair connection
 Sign in again
+0.1.1 test

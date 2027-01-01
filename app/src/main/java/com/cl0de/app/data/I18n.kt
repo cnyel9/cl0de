@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
  */
 object I18n {
     /** "system", "en", "ru", "pt", "id" or "zh". Changing it repaints every text at once. */
-    var lang by mutableStateOf("system")
+    var lang by mutableStateOf("id")
 
     /** The languages that come with the app besides English. */
     val builtin = listOf("ru", "pt", "id", "zh")

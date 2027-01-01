@@ -29,6 +29,16 @@ class Prefs(ctx: Context) {
             val gone = listOf("chat_background", "chat_bg_dim", "quick_on", "quick_phrases", "reflect_period", "reflect_offered", "mascot_haptics") // i18n-ignore
             sp.edit().apply { gone.forEach { remove(it) } }.putBoolean("trimmed_2026_12b", true).apply()
         }
+        // Cl0de speaks Indonesian by default now; a stored choice is never overwritten (the delegates
+        // only fall back to the default when the key is absent). The old full tag for Indonesian
+        // speech becomes the plain code the tinyasr pack is chosen by.
+        if (sp.getString("speech_lang", null) == "id-ID") sp.edit().putString("speech_lang", "id").apply()
+        // the old offline voice model (about 104 MB) is not used any more; drop it once so it
+        // does not sit in the app's files forever
+        if (!sp.getBoolean("voice_model_cleanup_2027", false)) runCatching {
+            val old = java.io.File(ctx.filesDir, "sherpa-onnx-whisper-tiny")
+            if (!old.exists() || old.deleteRecursively()) sp.edit().putBoolean("voice_model_cleanup_2027", true).apply()
+        }
     }
 
     private fun str(key: String, def: String) = object : ReadWriteProperty<Any?, String> {
@@ -176,7 +186,7 @@ class Prefs(ctx: Context) {
     var megaConsent by bool("mega_consent", false)     // the risk notice was accepted
     var megaIds by str("mega_ids", "")                 // chats that ran one: id@start,…
     var limitWarned by str("limit_warned", "")       // the window already warned about, "5-hour@<reset>"
-    var language by str("language", "system")         // system | en | ru: the app's own words
+    var language by str("language", "id")         // system | en | ru: the app's own words
     var enterKeyModeValue by str("enter_key_mode", "physical")  // physical | always | never: what Enter does in the chat input
     var accessBannerHidden by bool("access_banner_hidden", false)  // dismissed the hint about background work and notifications
     // the Cl0de mascot: the "Cl0de" tab in settings
@@ -205,6 +215,8 @@ class Prefs(ctx: Context) {
     var teamPool by str("team_pool", "")                // auto: models, comma-separated, provider/model
     var teamFileLast by str("team_file_last", "")      // the team file as the app last wrote it
     var teamMax by str("team_max", "3")                 // auto: the most helpers allowed
+    var teamThinking by str("team_thinking", "")       // how deep the players think: "" lets each model decide
+    var teamPinned by bool("team_pinned", false)       // a level was set once: the config is merged, it has to be taken back in words
     var teamFreely by bool("team_freely", false)       // every player starts without asking
     var teamLocked by str("team_locked", "")           // helpers that were ever told not to edit files, one per line
     var teamAlways by str("team_always", "")            // provider/model per line: helpers that never ask first
@@ -265,8 +277,12 @@ class Prefs(ctx: Context) {
 
     // Profile
     var userName by str("user_name", "")
-    /** Language for speech recognition and read-aloud: "" means the phone's language. */
-    var speechLang by str("speech_lang", "")
+    /** Language for speech recognition and read-aloud: Indonesian by default, "" means the phone's language. */
+    var speechLang by str("speech_lang", "id")
+    /** Who turns speech into text: "own" is tinyasr on this phone, "android" the system's, "" not chosen yet. */
+    var voiceEngine by str("voice_engine", "")
+    /** The dictionary of names, "heard = written" a line; "" is the one that comes with the app. */
+    var voiceWords by str("voice_words", "")
     /** The reading voice by its engine name; empty picks the most natural one for the language. */
     var ttsVoice by str("tts_voice", "")
     var avatarPath by str("avatar_path", "")

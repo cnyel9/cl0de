@@ -6,6 +6,7 @@ import com.cl0de.app.ui.theme.kimiLike
 import android.content.Intent
 import android.net.Uri
 import android.speech.RecognizerIntent
+import almost.ears.LiveText
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
@@ -211,15 +212,9 @@ fun ComposerHost(
     androidx.compose.runtime.LaunchedEffect(dict.active) { MascotSignals.listening = dict.active }
     androidx.compose.runtime.LaunchedEffect(dict.active) { while (dict.active) { MascotSignals.level = dict.levels.lastOrNull() ?: 0f; kotlinx.coroutines.delay(80) } }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MascotSignals.listening = false } }
-    fun takeDictation() { val t = dict.finish(); if (t.isNotBlank()) state.text = if (state.text.isBlank()) t else state.text.trimEnd() + " " + t }
-    // Offline dictation delivers its transcript asynchronously once Whisper finishes decoding.
-    // A send tapped while it transcribes waits for the text instead of going out without it.
-    var dictSendPending by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        dict.onTranscribed = { t ->
-            if (t.isNotBlank()) state.text = if (state.text.isBlank()) t else state.text.trimEnd() + " " + t
-            if (dictSendPending) { dictSendPending = false; if (state.canSend) onSend() }
-        }
+    fun takeDictation(then: () -> Unit = {}) = dict.finish { t ->
+        if (t.isNotBlank()) state.text = if (state.text.isBlank()) t else state.text.trimEnd() + " " + t
+        then()
     }
     // ChatGPT and Kimi: a one-line input, the model in the top bar
     val compact = Oc.look.compact
@@ -428,8 +423,18 @@ fun ComposerHost(
         } else {
         Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 14.dp, bottom = 2.dp).heightIn(min = 26.dp, max = 200.dp)) {
             if (dict.active) {
-                // what's been said goes right into the input, like in Claude
-                Txt(listOf(state.text, dict.text).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Listening…" }, size = 17.sp, color = if (dict.text.isBlank()) c.textDim else c.text, maxLines = 8)
+                // what's been said goes right into the input, like in Claude; the newest line stays in sight
+                val said = dict.words
+                val size = if (look == "cloud") CLOUD_TEXT else 17.sp
+                if (said.isEmpty() && state.text.isBlank()) Txt(if (dict.settling) "Writing it down…" else "Listening…", size = size, color = c.textDim)
+                else {
+                    val down = rememberScrollState()
+                    androidx.compose.runtime.LaunchedEffect(down.maxValue) { down.animateScrollTo(down.maxValue, tween(Mo.SMALL, easing = Mo.Out)) }
+                    LiveText(
+                        state.text.trimEnd(), said, TextStyle(color = c.text, fontSize = size, fontFamily = Oc.body), c.textDim,
+                        { dict.level() }, !dict.settling, com.cl0de.app.ui.theme.rememberMotionEnabled(), Modifier.fillMaxWidth().verticalScroll(down).padding(end = 18.dp),
+                    )
+                }
             } else {
             if (state.text.isEmpty()) Txt(placeholder, size = 17.sp, color = c.textDim)
             BasicTextField(
@@ -441,7 +446,7 @@ fun ComposerHost(
             )
             }
         }
-        if (dict.active) DictationBar(dict, onCancel = { haptic(); dict.stop() }, onDone = { haptic(); takeDictation() }, onSend = { com.cl0de.app.data.Haptics.send(); takeDictation(); if (dict.transcribing) dictSendPending = true else if (state.canSend) onSend() })
+        if (dict.active) DictationBar(dict, onCancel = { haptic(); dict.stop() }, onDone = { haptic(); takeDictation() }, onSend = { com.cl0de.app.data.Haptics.send(); takeDictation { if (state.canSend) onSend() } })
         else Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (Oc.claudeLike) {
                 IconBtn(Ic.Plus, { haptic(); openPlus() }, size = 40.dp, bg = c.surfaceHigh)

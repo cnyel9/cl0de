@@ -345,6 +345,8 @@ class ScreensShotsTest {
         val dir = File("build/shots").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { compose.onNode(isDialog()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+    @Test fun voiceOffer() = dialog("voice-offer", "dark") { com.cl0de.app.ui.components.VoiceOffer({}, {}) }
+    @Test fun dictionary() = dialog("dictionary", "dark") { com.cl0de.app.ui.screens.DictionaryDialog {} }
     @Test fun dialogDelete() = dialog("dialog-delete", "dark") {
         OcDialog("Delete this set?", {}, "Delete", {}, danger = true) { Txt("Nothing after it is lost.") }
     }

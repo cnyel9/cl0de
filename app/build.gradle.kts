@@ -15,8 +15,8 @@ android {
         // and with targetSdk >= 29 Android forbids exec from app_data_file (same as Termux).
         // The APK is distributed as a file, not through Play.
         targetSdk = 28
-        versionCode = 41
-        versionName = "0.1.0"
+        versionCode = 42
+        versionName = "0.1.1 test"
         // -Pabi=armeabi-v7a: a build for 32-bit phones without proot, it only connects to a computer
         ndk { abiFilters += (findProperty("abi") as String? ?: "arm64-v8a") }
         buildConfigField("boolean", "DEMO", "false")
@@ -98,9 +98,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
-    // sherpa-onnx for offline dictation (Whisper). The AAR is not in git: the build
-    // workflow downloads the official 2.0.1 release and verifies its sha256.
-    implementation(files("libs/sherpa-onnx-2.0.1.aar"))
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.coil.svg)

@@ -227,5 +227,5 @@ Min\ RAM\ (.+)\ GB	RAM min $1 GB
 Needs\ a\ device\ with\ at\ least\ (.+)\ GB\ of\ RAM	Butuh RAM perangkat minimal $1 GB
 (.+)\ will\ be\ removed\ from\ this\ device\.\ It\ can\ be\ downloaded\ again\ any\ time\.	$1 akan dihapus dari perangkat. Model bisa diunduh lagi kapan pun.
 Measured\ on\ this\ phone\ ·\ prompt\ (.+)\ ·\ writes\ (.+)\ tokens/sec	Terukur di HP ini · olah prompt $1 · menulis $2 token/detik
-Downloading\ voice\ model…\ (.+)%	Mengunduh model suara… $1%
 Connected as @(.+)	Terhubung sebagai @$1
+Download, (\d+) MB	Unduh, $1 MB
