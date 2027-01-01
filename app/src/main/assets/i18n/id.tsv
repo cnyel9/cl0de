@@ -2750,3 +2750,7 @@ Server stopped	Server berhenti
 Session ended	Sesi berakhir
 Start again	Mulai lagi
 Close session	Tutup sesi
+Checking the backup file	Memeriksa file backup
+Android could not open that file. Nothing was changed.	Android tidak bisa membuka file itu. Tidak ada yang berubah.
+Restoring chats, memory, skills and projects	Memulihkan chat, memori, skill, dan proyek
+This file is not a Cl0de backup. Nothing was changed.	File ini bukan backup Cl0de. Tidak ada yang berubah.

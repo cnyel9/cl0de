@@ -71,7 +71,7 @@ object Backup {
         val values = JSONObject()
         ctx.getSharedPreferences("oc", Context.MODE_PRIVATE).all.forEach { (k, v) ->
             if (!includeSecrets && k in setOf("server_password", "phone_token", "signed_in", "github_login", "github_name", "github_avatar")) return@forEach
-            val value: Any = if (!includeSecrets && k == "devices" && v is String) stripDevicePasswords(v) else v
+            val value: Any = (if (!includeSecrets && k == "devices" && v is String) stripDevicePasswords(v) else v) ?: return@forEach
             val entry = when (value) {
                 is String -> JSONObject().put("t", "string").put("v", value)
                 is Boolean -> JSONObject().put("t", "bool").put("v", value)
@@ -335,6 +335,106 @@ object Backup {
             }
         }
         return Archive(manifest, total, hasWal)
+    }
+
+    /**
+     * Restore replaces everything: the archive is validated first and nothing is touched until it is
+     * proven, then it unpacks to a staging folder and the whole home folder is swapped, so a stale
+     * database -wal cannot resurrect old chats. The old folder is only deleted once the new one is in
+     * place; a failure before that puts it back. Settings and the app/ pictures are applied last,
+     * then the app restarts into the restored state.
+     */
+    suspend fun restore(ctx: Context, uri: Uri) = withContext(Dispatchers.IO) {
+        try {
+            state.value = State.Working("Checking the backup file")
+            val tmp = Graph.paths.host(TMP).apply { parentFile?.mkdirs() }
+            ctx.contentResolver.openInputStream(uri)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                ?: error("Android could not open that file. Nothing was changed.")
+            val archive = validate(tmp)
+            state.value = State.Working("Restoring chats, memory, skills and projects")
+            withServerStopped {
+                val log = StringBuilder()
+                val rc = Graph.runtime.runGuest(
+                    listOf("/bin/bash", "-lc", "rm -rf $STAGE && mkdir -p $STAGE && tar -xzf $TMP -C $STAGE"),
+                    timeoutSec = 1800,
+                ) { log.appendLine(it) }
+                if (rc != 0) error("This backup could not be unpacked. Nothing was changed. " + log.lines().takeLast(2).joinToString(" ")) // i18n-ignore
+                val stageRoot = Graph.paths.host("$STAGE/root")
+                if (!stageRoot.isDirectory) error("This file is not a Cl0de backup. Nothing was changed.")
+                // settings ride inside the archive; read them before the swap deletes the staging copy
+                val prefsText = File(stageRoot, ".ocmobile-prefs.json").takeIf { it.isFile }?.readText()
+                val appStage = Graph.paths.host("$STAGE/app")
+                val swapLog = StringBuilder()
+                val swapRc = Graph.runtime.runGuest(
+                    listOf(
+                        "/bin/bash", "-lc",
+                        "rm -rf /root.cl0de-old && mv /root /root.cl0de-old && mv $STAGE/root /root" +
+                            " && rm -f /root/.cl0de-backup.json /root/.ocmobile-prefs.json" +
+                            " && rm -rf /root.cl0de-old $STAGE",
+                    ),
+                    timeoutSec = 600,
+                ) { swapLog.appendLine(it) }
+                if (swapRc != 0) {
+                    // put the old home back if the swap stopped halfway
+                    runCatching {
+                        Graph.runtime.runGuest(
+                            listOf("/bin/bash", "-lc", "if [ -d /root.cl0de-old ]; then rm -rf /root; mv /root.cl0de-old /root; fi"),
+                            timeoutSec = 600,
+                        ) {}
+                    }
+                    error("Restore stopped halfway and the old data was put back. " + swapLog.lines().takeLast(2).joinToString(" ")) // i18n-ignore
+                }
+                // pictures, widgets and made languages live outside the home folder
+                if (appStage.isDirectory) {
+                    appStage.listFiles()?.forEach { f ->
+                        val dest = File(ctx.filesDir, f.name)
+                        if (f.isDirectory) { dest.deleteRecursively(); f.copyRecursively(dest, overwrite = true) }
+                        else f.copyTo(dest, overwrite = true)
+                    }
+                }
+                prefsText?.let { applyPrefs(ctx, it) }
+                if (!archive.hasWal) {
+                    // the swap already guarantees this; belt and braces against a stray -wal
+                    runCatching { Graph.paths.host("/root/.local/share/opencode/opencode.db-wal").delete() }
+                }
+            }
+            runCatching { Graph.paths.host(TMP).delete() }
+            state.value = State.Restored
+            restart(ctx)
+        } catch (e: Exception) {
+            runCatching { Graph.paths.host(TMP).delete() }
+            runCatching { Graph.paths.host(STAGE).deleteRecursively() }
+            state.value = State.Failed(e.message ?: "Restore failed")
+        }
+    }
+
+    /** Typed settings written by prefsJson, applied whole: the file replaces what is here. */
+    private fun applyPrefs(ctx: Context, text: String) {
+        val values = runCatching { JSONObject(text).optJSONObject("values") }.getOrNull() ?: return
+        val editor = ctx.getSharedPreferences("oc", Context.MODE_PRIVATE).edit().clear()
+        val keys = values.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val entry = values.optJSONObject(k) ?: continue
+            when (entry.optString("t")) {
+                "string" -> editor.putString(k, entry.optString("v"))
+                "bool" -> editor.putBoolean(k, entry.optBoolean("v"))
+                "int" -> editor.putInt(k, entry.optInt("v"))
+                "long" -> editor.putLong(k, entry.optLong("v"))
+                "float" -> editor.putFloat(k, entry.optDouble("v").toFloat())
+                "stringset" -> {
+                    val arr = entry.optJSONArray("v") ?: JSONArray()
+                    editor.putStringSet(k, (0 until arr.length()).map { arr.optString(it) }.toSet())
+                }
+            }
+        }
+        // the avatar path points at the old phone; the picture itself rode in app/
+        val avatar = values.optJSONObject("avatar_path")?.optString("v").orEmpty()
+        if (avatar.isNotBlank()) {
+            val restored = File(ctx.filesDir, File(avatar).name)
+            if (restored.isFile) editor.putString("avatar_path", restored.absolutePath)
+        }
+        editor.commit()
     }
 
     /** A new process with clean settings: reopen the app and end this one. */

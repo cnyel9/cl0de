@@ -2680,3 +2680,7 @@ Server stopped	服务器已停止
 Session ended	会话已结束
 Start again	重新开始
 Close session	关闭会话
+Checking the backup file	正在检查备份文件
+Android could not open that file. Nothing was changed.	Android 无法打开该文件。未做任何更改。
+Restoring chats, memory, skills and projects	正在恢复聊天、记忆、技能和项目
+This file is not a Cl0de backup. Nothing was changed.	此文件不是 Cl0de 备份。未做任何更改。

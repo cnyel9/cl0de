@@ -140,7 +140,7 @@ object Downloader {
                 if (r.code == 206) {
                     // a buggy mirror or proxy can answer 206 from another offset: gluing that on would
                     // only be found by the checksum after the whole file, and then all of it is thrown away
-                    val cr = Regex("bytes (\d+)-(\d+)/(\d+|\\*)").find(r.header("Content-Range").orEmpty()) // i18n-ignore
+                    val cr = Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").find(r.header("Content-Range").orEmpty()) // i18n-ignore
                     val fromByte = cr?.groupValues?.get(1)?.toLongOrNull()
                     rangeTotal = cr?.groupValues?.get(3)?.toLongOrNull() ?: -1L
                     if (fromByte != have || (meta != null && meta.second > 0 && rangeTotal > 0 && rangeTotal != meta.second)) {

@@ -32,6 +32,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -439,7 +440,7 @@ private object TerminalHolder {
         override fun onBell(session: com.termux.terminal.TerminalSession) {}
         override fun onColorsChanged(session: com.termux.terminal.TerminalSession) { view?.invalidate() }
         override fun onTerminalCursorStateChange(state: Boolean) {}
-        override fun getTerminalCursorStyle(): Integer = Integer.valueOf(0)
+        override fun getTerminalCursorStyle(): Int = 0
         override fun logError(tag: String, message: String) { android.util.Log.e(tag, message) }
         override fun logWarn(tag: String, message: String) { android.util.Log.w(tag, message) }
         override fun logInfo(tag: String, message: String) { android.util.Log.i(tag, message) }

@@ -2680,3 +2680,7 @@ Server stopped	Servidor parado
 Session ended	Sessão encerrada
 Start again	Começar de novo
 Close session	Fechar sessão
+Checking the backup file	Verificando o arquivo de backup
+Android could not open that file. Nothing was changed.	O Android não conseguiu abrir esse arquivo. Nada foi alterado.
+Restoring chats, memory, skills and projects	Restaurando chats, memória, habilidades e projetos
+This file is not a Cl0de backup. Nothing was changed.	Este arquivo não é um backup do Cl0de. Nada foi alterado.

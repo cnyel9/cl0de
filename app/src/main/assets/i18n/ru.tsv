@@ -2680,3 +2680,7 @@ Server stopped	Сервер остановлен
 Session ended	Сеанс завершён
 Start again	Начать снова
 Close session	Закрыть сеанс
+Checking the backup file	Проверка файла резервной копии
+Android could not open that file. Nothing was changed.	Android не смог открыть этот файл. Ничего не изменено.
+Restoring chats, memory, skills and projects	Восстановление чатов, памяти, навыков и проектов
+This file is not a Cl0de backup. Nothing was changed.	Этот файл не является резервной копией Cl0de. Ничего не изменено.
