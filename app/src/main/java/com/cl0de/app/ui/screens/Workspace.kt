@@ -513,9 +513,10 @@ fun TerminalScreen(nav: Nav) {
                 com.termux.view.TerminalView(ctx, null).apply {
                     isFocusable = true
                     isFocusableInTouchMode = true
-                    setTypeface(android.graphics.Typeface.MONOSPACE)
                     if (TerminalHolder.fontPx == 0) TerminalHolder.fontPx = (13 * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(18)
+                    // vendor order: setTextSize creates the renderer, setTypeface reads its size
                     setTextSize(TerminalHolder.fontPx)
+                    setTypeface(android.graphics.Typeface.MONOSPACE)
                     setTerminalViewClient(object : com.termux.view.TerminalViewClient {
                         override fun onScale(scale: Float): Float {
                             if (scale in 0.9f..1.1f) return 1f
@@ -557,8 +558,8 @@ fun TerminalScreen(nav: Nav) {
             update = { v ->
                 TerminalHolder.view = v
                 val s = TerminalHolder.ensure()
-                if (v.mTermSession !== s) v.attachSession(s)
                 if (TerminalHolder.fontPx > 0) v.setTextSize(TerminalHolder.fontPx)
+                if (v.mTermSession !== s) v.attachSession(s)
             },
             onRelease = { v -> if (TerminalHolder.view === v) TerminalHolder.view = null },
             modifier = Modifier.weight(1f).fillMaxWidth().background(androidx.compose.ui.graphics.Color.Black),
