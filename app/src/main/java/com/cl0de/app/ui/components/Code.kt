@@ -160,7 +160,7 @@ private fun CodeMore(code: String, lang: String, file: String?) {
                 }
                 item(Ic.Diff, if (Graph.prefs.wrapLines) "Don't wrap lines" else "Wrap long lines") { Graph.prefs.wrapLines = !Graph.prefs.wrapLines }
                 item(Ic.Share, "Share") {
-                    val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, code)
+                    val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, com.cl0de.app.data.ParcelSafe.text(code))
                     ctx.openIn(android.content.Intent.createChooser(i, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }
@@ -190,7 +190,7 @@ fun CopyButton(text: String, modifier: Modifier = Modifier, size: androidx.compo
     LaunchedEffect(done) { if (done) { delay(1400); done = false } }
     Box(
         modifier.size(size).clip(Oc.pill).tap(scale = 0.9f) {
-            clip.setText(AnnotatedString(text)); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); done = true
+            clip.setText(AnnotatedString(com.cl0de.app.data.ParcelSafe.text(text))); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); done = true
             copiedNote()
         },
         contentAlignment = Alignment.Center,

@@ -2899,3 +2899,7 @@ A connector with that name is already installed.	Connector dengan nama itu sudah
 Paste the server URL or the command that starts it.	Tempel URL server atau perintah yang menjalankannya.
 It could not be added.	Tidak bisa ditambahkan.
 Paste an MCP server URL, or the command that starts a local one, for example npx -y some-mcp-server. A local command runs inside this phone's Ubuntu with the agent's access, so only add servers you trust.	Tempel URL server MCP, atau perintah yang menjalankan server lokal, misalnya npx -y some-mcp-server. Perintah lokal berjalan di Ubuntu HP ini dengan akses agen, jadi hanya tambahkan server yang Anda percaya.
+… (cut here: too long to send whole)	… (dipotong di sini: terlalu panjang dikirim utuh)
+0.1.2 test2	0.1.2 test2
+No more parcel crash	Crash parcel selesai
+Sharing or copying a very long reply, a big notification, or a large home-screen widget could crash the app. Those are now cut to a safe size at the door, and the cut is said out loud	Berbagi atau menyalin balasan sangat panjang, notifikasi besar, atau widget layar utama besar bisa membuat aplikasi crash. Sekarang semuanya dipotong ke ukuran aman sejak awal, dan potongannya dikatakan terang-terangan

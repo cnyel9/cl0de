@@ -229,9 +229,9 @@ private fun ArtifactSheet(a: Artifact, nav: Nav, onDismiss: () -> Unit) {
         if (a.runnable() && url != null) com.cl0de.app.ui.components.FloatItem("Open in browser", Ic.External) {
             runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } else null,
-        text?.let { t -> com.cl0de.app.ui.components.FloatItem("Copy", Ic.Copy) { clip.setText(AnnotatedString(t)); com.cl0de.app.ui.components.copiedNote() } },
+        text?.let { t -> com.cl0de.app.ui.components.FloatItem("Copy", Ic.Copy) { clip.setText(AnnotatedString(com.cl0de.app.data.ParcelSafe.text(t))); com.cl0de.app.ui.components.copiedNote() } },
         text?.let { t -> com.cl0de.app.ui.components.FloatItem("Share", Ic.Share) {
-            runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, t), name).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, com.cl0de.app.data.ParcelSafe.text(t)), name).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } },
         text?.let { t -> com.cl0de.app.ui.components.FloatItem("Save to Downloads", Ic.Download) {
             val ok = runCatching { saveToDownloads(ctx, name, t) }.isSuccess

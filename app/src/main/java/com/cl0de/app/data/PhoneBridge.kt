@@ -340,7 +340,7 @@ object PhoneBridge {
             },
             Tool("clipboard_write", "Copy to clipboard", "Put text on the phone's clipboard so the user can paste it anywhere.",
                 schema(listOf("text"), "text" to ("string" to "Text to copy"))) { a ->
-                withContext(Dispatchers.Main) { ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("OpenCode", a.s("text").orEmpty())) }
+                withContext(Dispatchers.Main) { ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("OpenCode", ParcelSafe.text(a.s("text").orEmpty()))) }
                 "Copied."
             },
             Tool("take_photo", "Camera", "Open the camera so the user takes a photo; returns the path of the saved JPEG, which you can then read.",
@@ -378,7 +378,7 @@ object PhoneBridge {
             Tool("share", "Share", "Open Android's share sheet with text so the user can send it to any app (Telegram, mail…).",
                 schema(listOf("text"), "text" to ("string" to "Text to share"))) { a ->
                 needOpen()
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, a.s("text").orEmpty())
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, ParcelSafe.text(a.s("text").orEmpty()))
                 withContext(Dispatchers.Main) { ctx.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 "The share sheet is open."
             },
@@ -410,8 +410,8 @@ object PhoneBridge {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel("phone") == null) nm.createNotificationChannel(NotificationChannel("phone", I18n.t("From OpenCode"), NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, com.cl0de.app.MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(id, Notification.Builder(ctx, "phone").setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build())
+        nm.notify(id, Notification.Builder(ctx, "phone").setSmallIcon(R.drawable.ic_stat).setContentTitle(ParcelSafe.text(title, ParcelSafe.NOTE_TITLE_MAX)).setContentText(ParcelSafe.text(text, ParcelSafe.NOTE_TEXT_MAX))
+            .setStyle(Notification.BigTextStyle().bigText(ParcelSafe.text(text, ParcelSafe.NOTE_TEXT_MAX))).setContentIntent(open).setAutoCancel(true).build())
     }
 
     /** Waits for a photo from [PhotoActivity]. */

@@ -2829,3 +2829,7 @@ A connector with that name is already installed.	Um conector com esse nome já e
 Paste the server URL or the command that starts it.	Cole a URL do servidor ou o comando que o inicia.
 It could not be added.	Não foi possível adicionar.
 Paste an MCP server URL, or the command that starts a local one, for example npx -y some-mcp-server. A local command runs inside this phone's Ubuntu with the agent's access, so only add servers you trust.	Cole a URL de um servidor MCP, ou o comando que inicia um local, por exemplo npx -y some-mcp-server. Um comando local roda no Ubuntu deste telefone com o acesso do agente, então adicione apenas servidores confiáveis.
+… (cut here: too long to send whole)	… (cortado aqui: longo demais para enviar inteiro)
+0.1.2 test2	0.1.2 test2
+No more parcel crash	Sem mais crash de parcel
+Sharing or copying a very long reply, a big notification, or a large home-screen widget could crash the app. Those are now cut to a safe size at the door, and the cut is said out loud	Partilhar ou copiar uma resposta muito longa, uma notificação grande ou um widget grande podia fechar a app. Agora tudo é cortado para um tamanho seguro logo à entrada, e o corte é dito abertamente

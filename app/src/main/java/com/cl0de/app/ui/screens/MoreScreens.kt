@@ -415,7 +415,7 @@ private fun LogSheet(lines: List<String>, title: String = "Server log", onDismis
     val clip = LocalClipboardManager.current
     OcSheet(onDismiss, title, skipHalf = false) {
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SmallButton("Copy", { clip.setText(AnnotatedString(lines.joinToString("\n"))) })
+            SmallButton("Copy", { clip.setText(AnnotatedString(com.cl0de.app.data.ParcelSafe.text(lines.joinToString("\n")))) })
         }
         Column(Modifier.fillMaxWidth().height(480.dp).verticalScroll(rememberScrollState(), reverseScrolling = true).padding(16.dp)) {
             Txt(lines.joinToString("\n").ifBlank { "(empty)" }, size = 11.sp, family = Oc.mono, color = c.textDim, lineHeight = 15.sp)

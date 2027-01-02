@@ -304,7 +304,7 @@ object PhoneControl {
                 // Android's own typing command knows only plain Latin letters; the rest goes in through the clipboard
                 if (t.all { it in ' '..'~' } && "%s" !in t) exec("input text " + quoted(t.replace(" ", "%s"))) // i18n-ignore
                 else {
-                    withContext(Dispatchers.Main) { ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Cl0de", t)) }
+                    withContext(Dispatchers.Main) { ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Cl0de", ParcelSafe.text(t))) }
                     exec("input keyevent 279") // i18n-ignore
                 }
             }

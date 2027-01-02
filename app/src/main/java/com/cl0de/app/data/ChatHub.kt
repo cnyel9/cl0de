@@ -975,7 +975,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                     android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
                 )
                 nm.notify(id.hashCode(), android.app.Notification.Builder(ctx, "replies-top")
-                    .setSmallIcon(com.cl0de.app.R.drawable.ic_stat).setContentTitle(title).setContentText(text.take(160))
+                    .setSmallIcon(com.cl0de.app.R.drawable.ic_stat).setContentTitle(com.cl0de.app.data.ParcelSafe.text(title, com.cl0de.app.data.ParcelSafe.NOTE_TITLE_MAX)).setContentText(text.take(160))
                     .setStyle(android.app.Notification.BigTextStyle().bigText(text.take(600)))
                     .setContentIntent(open).setAutoCancel(true).build())
             }

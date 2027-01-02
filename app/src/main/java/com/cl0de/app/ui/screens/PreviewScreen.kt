@@ -218,7 +218,7 @@ fun PreviewScreen(url: String, sessionId: String?, nav: Nav) {
             IconBtn(Ic.Back, { web?.goBack() }, tint = if (canBack) c.text else c.textDim.copy(alpha = 0.4f))
             IconBtn(Ic.Back, { web?.goForward() }, Modifier.graphicsLayer { rotationZ = 180f }, tint = if (canForward) c.text else c.textDim.copy(alpha = 0.4f))
             Txt(Uri.parse(web?.url ?: url).host.orEmpty().removePrefix("www."), Modifier.weight(1f).padding(horizontal = 8.dp), size = 13.sp, color = c.textDim, maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.Center)
-            IconBtn(Ic.Share, { runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, web?.url ?: url), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, iconSize = 21.dp)
+            IconBtn(Ic.Share, { runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.cl0de.app.data.ParcelSafe.text(web?.url ?: url)), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, iconSize = 21.dp)
         }
         // the page itself reported an error: the cloud offers to have it fixed, with the error already in the message
         if (!browsing) androidx.compose.animation.AnimatedVisibility(broken != null && sessionId != null) {

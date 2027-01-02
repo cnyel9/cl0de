@@ -195,7 +195,7 @@ fun UserBubble(m: ChatMessage, onImage: (String) -> Unit, onSelect: () -> Unit, 
             if (menu) com.cl0de.app.ui.components.FloatMenu(
                 { menu = false },
                 listOf(
-                    com.cl0de.app.ui.components.FloatItem("Copy", Ic.Copy) { clip.setText(AnnotatedString(text)); com.cl0de.app.ui.components.copiedNote() },
+                    com.cl0de.app.ui.components.FloatItem("Copy", Ic.Copy) { clip.setText(AnnotatedString(com.cl0de.app.data.ParcelSafe.text(text))); com.cl0de.app.ui.components.copiedNote() },
                     com.cl0de.app.ui.components.FloatItem("Select text", Ic.TextSelect, act = onSelect),
                     com.cl0de.app.ui.components.FloatItem("Edit", Ic.Edit, act = onEdit),
                 ),
@@ -244,7 +244,7 @@ fun AssistantBlock(m: ChatMessage, last: Boolean, onImage: (String) -> Unit, onL
                 if (textAll.isNotBlank()) {
                     com.cl0de.app.ui.components.CopyButton(textAll, size = 40.dp, iconSize = 20.dp)
                     IconBtn(Ic.Share, {
-                        val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, textAll)
+                        val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, com.cl0de.app.data.ParcelSafe.text(textAll))
                         ctx.openIn(android.content.Intent.createChooser(i, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                     }, size = 40.dp, iconSize = 20.dp, tint = c.textDim)
                     IconBtn(if (Speaker.playing == textAll) Ic.Stop else Ic.Volume, { Speaker.toggle(ctx, textAll) }, size = 40.dp, iconSize = 20.dp, tint = c.textDim)

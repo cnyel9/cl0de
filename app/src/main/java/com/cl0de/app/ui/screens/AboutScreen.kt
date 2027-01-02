@@ -145,7 +145,7 @@ fun AboutScreen(nav: Nav) {
             )
             Pill("Copy details for a bug report", {
                 (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                    .setPrimaryClip(android.content.ClipData.newPlainText("Cl0de", bugDetails()))
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Cl0de", com.cl0de.app.data.ParcelSafe.text(bugDetails())))
                 com.cl0de.app.ui.components.copiedNote()
             }, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp).fillMaxWidth(), filled = false)
             MadeByAlmost(Modifier.padding(top = 20.dp).align(Alignment.CenterHorizontally)) { ctx.openLink(Links.ALMOST) }

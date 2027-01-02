@@ -143,7 +143,7 @@ object LiveNotify {
             r.files.size.takeIf { it > 0 }?.let { "$it ${t(if (it == 1) "file" else "files")}" },
         ).joinToString(", ")
         val b = Notification.Builder(ctx, CH_LIVE)
-            .setSmallIcon(R.drawable.ic_stat).setContentTitle(r.step).setContentText(title).setSubText(counts)
+            .setSmallIcon(R.drawable.ic_stat).setContentTitle(ParcelSafe.text(r.step, ParcelSafe.NOTE_TITLE_MAX)).setContentText(ParcelSafe.text(title, ParcelSafe.NOTE_TITLE_MAX)).setSubText(counts)
             .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_PROGRESS)
             .setUsesChronometer(true).setWhen(r.started).setShowWhen(true)
             .setContentIntent(openChat(sid))
@@ -183,7 +183,7 @@ object LiveNotify {
 
     private fun question(p: kotlinx.serialization.json.JsonObject) {
         val q = com.cl0de.app.api.parseQuestion(p)
-        val text = q.questions.firstOrNull()?.question ?: t("OpenCode has a question")
+        val text = ParcelSafe.text(q.questions.firstOrNull()?.question ?: t("OpenCode has a question"), ParcelSafe.NOTE_TEXT_MAX)
         nm.notify(askId(q.id), Notification.Builder(ctx, CH_ASK)
             .setSmallIcon(R.drawable.ic_stat).setContentTitle(t("OpenCode is asking you")).setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE)

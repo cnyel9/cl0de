@@ -2829,3 +2829,7 @@ A connector with that name is already installed.	同名连接器已安装。
 Paste the server URL or the command that starts it.	粘贴服务器 URL 或启动它的命令。
 It could not be added.	无法添加。
 Paste an MCP server URL, or the command that starts a local one, for example npx -y some-mcp-server. A local command runs inside this phone's Ubuntu with the agent's access, so only add servers you trust.	粘贴 MCP 服务器 URL，或启动本地服务器的命令，例如 npx -y some-mcp-server。本地命令会在此手机的 Ubuntu 中以智能体的权限运行，因此只添加你信任的服务器。
+… (cut here: too long to send whole)	…（在此截断：太长，无法完整发送）
+0.1.2 test2	0.1.2 test2
+No more parcel crash	不再有 parcel 崩溃
+Sharing or copying a very long reply, a big notification, or a large home-screen widget could crash the app. Those are now cut to a safe size at the door, and the cut is said out loud	分享或复制很长的回复、大通知或大桌面小部件可能让应用崩溃。现在它们在入口就被截到安全大小，而且截断会明说

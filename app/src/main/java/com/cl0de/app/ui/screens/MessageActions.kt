@@ -80,15 +80,15 @@ fun MessageActionsSheet(
     val header = listOfNotNull(sentAt(m.info.time.created), model).joinToString(", ").ifBlank { null }
     // what is done to the text itself, side by side on top
     val quick = if (text.isBlank()) emptyList() else listOf(
-        FloatItem("Copy", Ic.Copy) { clip.setText(AnnotatedString(messagePlain(m))); com.cl0de.app.ui.components.copiedNote() },
+        FloatItem("Copy", Ic.Copy) { clip.setText(AnnotatedString(com.cl0de.app.data.ParcelSafe.text(messagePlain(m)))); com.cl0de.app.ui.components.copiedNote() },
         FloatItem("Select words", Ic.IBeam, act = onSelect),
         FloatItem("Share", Ic.Share) {
-            ctx.openIn(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+            ctx.openIn(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, com.cl0de.app.data.ParcelSafe.text(text)), null))
         },
     )
     // needed once in a while: one step further in
     val rare = buildList {
-        if (text.isNotBlank()) add(FloatItem("Copy as Markdown", Ic.Code) { clip.setText(AnnotatedString(text)); com.cl0de.app.ui.components.copiedNote() })
+        if (text.isNotBlank()) add(FloatItem("Copy as Markdown", Ic.Code) { clip.setText(AnnotatedString(com.cl0de.app.data.ParcelSafe.text(text))); com.cl0de.app.ui.components.copiedNote() })
         sessionId?.let { sid ->
             if (Chapters.title(sid, m.id) != null) add(FloatItem("Remove chapter", Ic.Pin) { Chapters.unpin(sid, m.id) })
             else add(FloatItem("Pin as chapter", Ic.Pin) { Chapters.pin(sid, m.id, Chapters.titleFrom(messagePlain(m))) })

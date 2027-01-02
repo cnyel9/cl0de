@@ -279,7 +279,7 @@ object Widgets {
         val m = AppWidgetManager.getInstance(ctx)
         if (!m.isRequestPinAppWidgetSupported) return false
         val extras = Bundle().apply {
-            BitmapFactory.decodeFile(shot(w.id).path)?.let { b -> putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, RemoteViews(ctx.packageName, R.layout.widget_preview).apply { setImageViewBitmap(R.id.widget_a, b) }) }
+            BitmapFactory.decodeFile(shot(w.id).path)?.let { b -> putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, RemoteViews(ctx.packageName, R.layout.widget_preview).apply { setImageViewBitmap(R.id.widget_a, ParcelSafe.bitmap(b)) }) }
         }
         return runCatching { m.requestPinAppWidget(ComponentName(ctx, hostOf(w.size)), extras, null) }.getOrDefault(false)
     }
@@ -374,7 +374,7 @@ object Widgets {
             val pic = w?.let { BitmapFactory.decodeFile(shot(it.id).path) }
             // the phone takes a couple of these an hour; what it refuses is offered again next time
             val ok = if (pic == null) { m.removeWidgetPreview(c, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN); true }
-                else m.setWidgetPreview(c, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, RemoteViews(ctx.packageName, R.layout.widget_preview).apply { setImageViewBitmap(R.id.widget_a, pic) })
+                else m.setWidgetPreview(c, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN, RemoteViews(ctx.packageName, R.layout.widget_preview).apply { setImageViewBitmap(R.id.widget_a, ParcelSafe.bitmap(pic)) })
             if (ok) shown.edit().putString(s, key).apply()
         }.onFailure { Graph.runtime.logLine("widget preview: ${it.message}") } // i18n-ignore
     }
@@ -406,7 +406,7 @@ object Widgets {
 
     /** The picture from the chat, when the page can't be drawn right now. */
     private fun still(w: HomeWidget, place: Int) = RemoteViews(ctx.packageName, R.layout.widget_land).apply {
-        BitmapFactory.decodeFile(shot(w.id).path)?.let { setImageViewBitmap(R.id.widget_a, it) }
+        BitmapFactory.decodeFile(shot(w.id).path)?.let { setImageViewBitmap(R.id.widget_a, ParcelSafe.bitmap(it)) }
         setDisplayedChild(R.id.widget_flip, 1)
         setOnClickPendingIntent(android.R.id.background, app("", place))
     }
@@ -423,8 +423,8 @@ object Widgets {
     private fun radius(): Float = if (Build.VERSION.SDK_INT >= 31) runCatching { ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) }.getOrDefault(0f).takeIf { it > 0 } ?: WidgetPage.px(ctx, 24).toFloat() else WidgetPage.px(ctx, 24).toFloat()
 
     internal fun views(w: HomeWidget, place: Int, s: WidgetPage.Shot, landing: Boolean, flip: Int) = RemoteViews(ctx.packageName, if (landing) R.layout.widget_land else R.layout.widget_page).apply {
-        val pic = WidgetPage.rounded(s.bare, radius())
-        if (landing) { setImageViewBitmap(R.id.widget_a, pic); setDisplayedChild(R.id.widget_flip, 1) }
+        val pic = ParcelSafe.bitmap(WidgetPage.rounded(s.bare, radius()))
+        if (landing) { setImageViewBitmap(R.id.widget_a, ParcelSafe.bitmap(pic)); setDisplayedChild(R.id.widget_flip, 1) }
         // the two pictures take turns, so a change melts into the next one
         else { setImageViewBitmap(if (flip == 0) R.id.widget_a else R.id.widget_b, pic); setDisplayedChild(R.id.widget_flip, flip) }
         setContentDescription(android.R.id.background, w.title)

@@ -440,7 +440,7 @@ private object TerminalHolder {
         }
         override fun onCopyTextToClipboard(session: com.termux.terminal.TerminalSession, text: String) {
             val cm = Graph.app.getSystemService(android.content.ClipboardManager::class.java)
-            cm?.setPrimaryClip(android.content.ClipData.newPlainText("terminal", text)) // i18n-ignore
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("terminal", com.cl0de.app.data.ParcelSafe.text(text))) // i18n-ignore
         }
         override fun onPasteTextFromClipboard(session: com.termux.terminal.TerminalSession) {
             val cm = Graph.app.getSystemService(android.content.ClipboardManager::class.java)
