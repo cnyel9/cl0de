@@ -870,13 +870,13 @@ Drawing a picture…	Рисую картинку…
 Something else	Другое
 Cl0de has a new look	У Cl0de новый вид
 Cl0de is updated	Cl0de обновился
-Calm paper colors, bigger menus, smoother chat. Made in the almost style.	Спокойные бумажные цвета, крупнее меню, плавнее чат. В стиле almost.
+Calm paper colors, bigger menus, smoother chat. Made in the new style.	Спокойные бумажные цвета, крупнее меню, плавнее чат. В новом стиле.
 Here is what changed in this version.	Вот что изменилось в этой версии.
 Got it	Понятно
 Try the new design?	Попробовать новый дизайн?
 You can go back any time in Settings, Interface.	Вернуть старый можно в любой момент: Настройки, Интерфейс.
 Keep the old one	Оставить старый
-A new look in the almost style: paper colors, bigger menus and settings, calm animations	Новый вид в стиле almost: бумажные цвета, крупнее меню и настройки, спокойные анимации
+A new look in the new style: paper colors, bigger menus and settings, calm animations	Новый вид в стиле almost: бумажные цвета, крупнее меню и настройки, спокойные анимации
 Charts and pictures right in a reply: ask for a graph or a drawing	Графики и картинки прямо в ответе: попроси график или рисунок
 Long replies split into cards at each heading, toggle it in the chat's menu	Длинные ответы делятся на карточки по заголовкам, включается в меню чата
 The agent's question pops up like in Claude, with a mic for your own answer	Вопрос агента всплывает как в Claude, свой ответ можно надиктовать
@@ -1474,7 +1474,6 @@ and your backups closer.	и твои бэкапы ближе.
 api key	ключ API
 bit.ly, t.co and the like wait for your yes	bit.ly, t.co и им подобные ждут твоего «да»
 browsing the web	просмотр сайтов
-by almost	почти на
 can make mistakes. Check important changes.	может ошибаться. Проверяй важные изменения.
 chat model	модель чата
 Cl0de classic	Cl0de classic
@@ -1690,7 +1689,6 @@ GitHub limits how often a network can check. Try again in an hour.	GitHub огр
 GitHub is having trouble right now. Try again later.	У GitHub сейчас проблемы. Попробуй позже.
 No connection to GitHub. Check the internet and try again.	Нет связи с GitHub. Проверь интернет и попробуй снова.
 Cl0de on the web	Cl0de в интернете
-Made by almost	Сделано almost
 Other apps from the same hands	Другие приложения тех же рук
 Telegram channel	Telegram-канал
 News, test builds and the chat	Новости, тестовые сборки и чат
@@ -1698,7 +1696,6 @@ Support the project	Поддержать проект
 Help keep Cl0de going	Помоги Cl0de развиваться
 Sponsor	Спонсор
 AIWorldXD on Telegram	AIWorldXD в Telegram
-almost_offi: news and test builds	almost_offi: новости и тестовые сборки
 Hide	Скрыть
 Send again	Отправить ещё раз
 The reply didn't start	Ответ не начался
@@ -2833,3 +2830,5 @@ Paste an MCP server URL, or the command that starts a local one, for example npx
 0.1.2 test2	0.1.2 test2
 No more parcel crash	Больше никакого краша parcel
 Sharing or copying a very long reply, a big notification, or a large home-screen widget could crash the app. Those are now cut to a safe size at the door, and the cut is said out loud	Отправка или копирование очень длинного ответа, большое уведомление или большой виджет могли уронить приложение. Теперь всё обрезается до безопасного размера сразу, и об обрезке говорится прямо
+by levv	by levv
+0.1.2 test3	0.1.2 test3

@@ -870,13 +870,13 @@ Drawing a picture…	正在画图…
 Something else	其他
 Cl0de has a new look	Cl0de 换了新外观
 Cl0de is updated	Cl0de 已更新
-Calm paper colors, bigger menus, smoother chat. Made in the almost style.	安静的纸色、更大的菜单、更顺滑的对话，“差不多”风格。
+Calm paper colors, bigger menus, smoother chat. Made in the new style.	安静的纸色、更大的菜单、更顺滑的对话，新风格。
 Here is what changed in this version.	这一版的变化如下。
 Got it	知道了
 Try the new design?	试试新设计？
 You can go back any time in Settings, Interface.	随时可在“设置 → 界面”里改回去。
 Keep the old one	保留旧版
-A new look in the almost style: paper colors, bigger menus and settings, calm animations	“差不多”风格的新外观：纸色、更大的菜单和设置、安静的动效
+A new look in the new style: paper colors, bigger menus and settings, calm animations	新风格的新外观：纸色、更大的菜单和设置、安静的动效
 Charts and pictures right in a reply: ask for a graph or a drawing	回复里直接放图表和图片：要一张图或一张画就可以
 Long replies split into cards at each heading, toggle it in the chat's menu	长回复按每个标题拆成卡片，在对话菜单里开关
 The agent's question pops up like in Claude, with a mic for your own answer	智能体的问题像 Claude 那样弹出来，带麦克风让你自己回答
@@ -1474,7 +1474,6 @@ and your backups closer.	备份更要常做。
 api key	api key
 bit.ly, t.co and the like wait for your yes	bit.ly、t.co 这类短链会先等你确认
 browsing the web	正在浏览网页
-by almost	按“差不多”风格
 can make mistakes. Check important changes.	也可能会出错，重要改动记得检查。
 chat model	对话模型
 Cl0de classic	Cl0de 经典版
@@ -1690,7 +1689,6 @@ GitHub limits how often a network can check. Try again in an hour.	GitHub 限制
 GitHub is having trouble right now. Try again later.	GitHub 目前出了问题，稍后再试。
 No connection to GitHub. Check the internet and try again.	连不上 GitHub。检查网络后重试。
 Cl0de on the web	网页版 Cl0de
-Made by almost	由 almost 打造
 Other apps from the same hands	同一团队的其他应用
 Telegram channel	Telegram 频道
 News, test builds and the chat	资讯、测试版和聊天群
@@ -1698,7 +1696,6 @@ Support the project	支持这个项目
 Help keep Cl0de going	帮 Cl0de 继续走下去
 Sponsor	赞助
 AIWorldXD on Telegram	Telegram 上的 AIWorldXD
-almost_offi: news and test builds	almost_offi：资讯和测试版
 Hide	隐藏
 Send again	重新发送
 The reply didn't start	回复没有开始
@@ -2833,3 +2830,5 @@ Paste an MCP server URL, or the command that starts a local one, for example npx
 0.1.2 test2	0.1.2 test2
 No more parcel crash	不再有 parcel 崩溃
 Sharing or copying a very long reply, a big notification, or a large home-screen widget could crash the app. Those are now cut to a safe size at the door, and the cut is said out loud	分享或复制很长的回复、大通知或大桌面小部件可能让应用崩溃。现在它们在入口就被截到安全大小，而且截断会明说
+by levv	by levv
+0.1.2 test3	0.1.2 test3

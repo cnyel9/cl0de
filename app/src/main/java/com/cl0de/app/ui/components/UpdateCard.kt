@@ -73,7 +73,7 @@ private val Cream = Color(0xFFEDE6D3)
 
 /**
  * After an update, like the promo film: a small card in the middle with the painted sky and two butterflies,
- * Cl0de, the version and "by almost". "Got it" goes on; when the version brings the new design to someone who
+ * Cl0de, the version and "by levv". "Got it" goes on; when the version brings the new design to someone who
  * had the old one, the card offers to try it, and the sky opens over the whole screen while the design changes
  * under it. Then what's new, and "Nice".
  */
@@ -119,7 +119,7 @@ fun UpdateCard(version: String, lines: List<String>, offerDesign: Boolean, onDon
                         0 -> {
                             Txt(if (offerDesign) "Cl0de has a new look" else "Cl0de is updated", size = 21.sp, weight = FontWeight.SemiBold, lineHeight = 27.sp)
                             Spacer(Modifier.height(6.dp))
-                            Txt(if (offerDesign) "Calm paper colors, bigger menus, smoother chat. Made in the almost style." else "Here is what changed in this version.", size = 15.sp, color = c.textDim, lineHeight = 21.sp)
+                            Txt(if (offerDesign) "Calm paper colors, bigger menus, smoother chat. Made in the new style." else "Here is what changed in this version.", size = 15.sp, color = c.textDim, lineHeight = 21.sp)
                             Spacer(Modifier.height(18.dp))
                             Pill("Got it", { step = if (offerDesign) 1 else 2 }, Modifier.fillMaxWidth())
                         }
@@ -164,7 +164,7 @@ private class CircleReveal(val center: Offset, val r: Float) : Shape {
         androidx.compose.ui.graphics.Outline.Generic(Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, r)) })
 }
 
-/** The painted sky with its butterflies flapping, Cl0de in the almost mark, the version and "by almost". */
+/** The painted sky with its butterflies flapping, Cl0de in the mark, the version and "by levv". */
 @Composable
 private fun SkyPicture(version: String, modifier: Modifier = Modifier) {
     val motion = rememberMotionEnabled()
@@ -178,7 +178,7 @@ private fun SkyPicture(version: String, modifier: Modifier = Modifier) {
         Column(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 16.dp)) {
             Txt("Cl0de", size = 34.sp, color = Color.White, family = MarkFamily, weight = FontWeight.Bold, raw = true)
             Txt("v$version", size = 13.sp, color = Color.White.copy(alpha = 0.92f), raw = true)
-            Txt("by almost", size = 13.sp, color = Color.White.copy(alpha = 0.78f), raw = true)
+            Txt("by levv", size = 13.sp, color = Color.White.copy(alpha = 0.78f), raw = true)
         }
     }
 }

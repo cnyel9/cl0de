@@ -22,18 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -67,17 +62,15 @@ import com.cl0de.app.ui.theme.Mo
 import com.cl0de.app.ui.theme.Oc
 import com.cl0de.app.ui.theme.rememberMotionEnabled
 import com.cl0de.app.ui.theme.screenBackdrop
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 object Links {
-    const val ALMOST = "https://almost-apps.vercel.app/en"
     const val GITHUB = "https://github.com/cnyel9/cl0de"
 }
 
 /**
  * About, laid out like the one in f0to: the name large, its version, one thing worth knowing in plain words, then
- * the rows, the licences and the workshop's sign at the very end.
+ * the rows, the licences and the credit at the very end.
  */
 @Composable
 fun AboutScreen(nav: Nav) {
@@ -148,7 +141,7 @@ fun AboutScreen(nav: Nav) {
                     .setPrimaryClip(android.content.ClipData.newPlainText("Cl0de", com.cl0de.app.data.ParcelSafe.text(bugDetails())))
                 com.cl0de.app.ui.components.copiedNote()
             }, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp).fillMaxWidth(), filled = false)
-            MadeByAlmost(Modifier.padding(top = 20.dp).align(Alignment.CenterHorizontally)) { ctx.openLink(Links.ALMOST) }
+            Text("by levv", Modifier.padding(top = 20.dp).align(Alignment.CenterHorizontally), color = c.text, fontSize = 17.sp, fontFamily = MarkFamily, letterSpacing = MarkTracking.em) // i18n-ignore
         }
     }
 }
@@ -177,32 +170,6 @@ private fun BigName(modifier: Modifier = Modifier) {
                 color = c.text, fontSize = 50.sp, lineHeight = 56.sp, fontFamily = MarkFamily, letterSpacing = MarkTracking.em, maxLines = 1,
             )
         }
-    }
-}
-
-/**
- * The workshop's sign, "made by almost", the last letter pale as in the mark itself. The letter is written last:
- * when the sign first comes into view it drops into its place with a light tick of the phone.
- */
-@Composable
-fun MadeByAlmost(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val c = Oc.c
-    val motion = rememberMotionEnabled()
-    val t = remember { Animatable(if (motion) 0f else 1f) }
-    var seen by remember { mutableStateOf(!motion) }
-    val screen = LocalWindowInfo.current.containerSize.height
-    LaunchedEffect(seen) { if (seen && t.value < 1f) { delay(260); Haptics.tick(); t.animateTo(1f, spring(0.55f, 700f)) } }
-    Row(
-        modifier.onGloballyPositioned { if (!seen && it.boundsInWindow().let { b -> b.height > 0 && b.bottom < screen }) seen = true }
-            .clip(Oc.pill).tap(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp).clearAndSetSemantics { contentDescription = "made by almost" }, // i18n-ignore
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Text("made by almos", color = c.text, fontSize = 17.sp, fontFamily = MarkFamily, letterSpacing = MarkTracking.em) // i18n-ignore
-        Text(
-            "t",
-            Modifier.graphicsLayer { val k = t.value; alpha = (k * 1.4f).coerceIn(0f, 1f); translationY = -(1f - k) * 12.dp.toPx() },
-            color = c.text.copy(alpha = if (c.isDark) 0.4f else 0.32f), fontSize = 17.sp, fontFamily = MarkFamily, letterSpacing = MarkTracking.em,
-        )
     }
 }
 

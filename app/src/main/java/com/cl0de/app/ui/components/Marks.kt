@@ -14,8 +14,7 @@ import com.cl0de.app.ui.theme.MarkTracking
 import com.cl0de.app.ui.theme.Oc
 
 /**
- * A wordmark in the almost manner: typ0 Display Bold, lowercase, tight, the last letter pale, as if
- * the word were almost written.
+ * A wordmark: typ0 Display Bold, lowercase, tight, the last letter pale.
  */
 @Composable
 fun Mark(word: String, size: TextUnit, modifier: Modifier = Modifier, ink: Color = Oc.c.text, faint: Color = Oc.c.textDim.copy(alpha = 0.55f)) {
@@ -31,5 +30,3 @@ fun Mark(word: String, size: TextUnit, modifier: Modifier = Modifier, ink: Color
 @Composable
 fun CloudMark(size: TextUnit, modifier: Modifier = Modifier) = Mark("Cl0de", size, modifier)
 
-@Composable
-fun AlmostMark(size: TextUnit, modifier: Modifier = Modifier, ink: Color = Oc.c.text) = Mark("almost", size, modifier, ink)

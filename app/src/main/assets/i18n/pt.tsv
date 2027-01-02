@@ -870,13 +870,13 @@ Drawing a picture…	Desenhando uma imagem…
 Something else	Outra coisa
 Cl0de has a new look	O Cl0de tem um visual novo
 Cl0de is updated	O Cl0de foi atualizado
-Calm paper colors, bigger menus, smoother chat. Made in the almost style.	Cores de papel calmas, menus maiores, chat mais suave. No estilo almost.
+Calm paper colors, bigger menus, smoother chat. Made in the new style.	Cores de papel calmas, menus maiores, chat mais suave. No novo estilo.
 Here is what changed in this version.	Veja o que mudou nesta versão.
 Got it	Entendi
 Try the new design?	Experimentar o novo design?
 You can go back any time in Settings, Interface.	Você pode voltar quando quiser em Configurações, Interface.
 Keep the old one	Manter o antigo
-A new look in the almost style: paper colors, bigger menus and settings, calm animations	Um visual novo no estilo almost: cores de papel, menus e configurações maiores, animações calmas
+A new look in the new style: paper colors, bigger menus and settings, calm animations	Um visual novo no novo estilo: cores de papel, menus e configurações maiores, animações calmas
 Charts and pictures right in a reply: ask for a graph or a drawing	Gráficos e imagens direto na resposta: peça um gráfico ou um desenho
 Long replies split into cards at each heading, toggle it in the chat's menu	Respostas longas divididas em cartões por título, ative no menu do chat
 The agent's question pops up like in Claude, with a mic for your own answer	A pergunta do agente aparece como no Claude, com microfone para sua resposta
@@ -1474,7 +1474,6 @@ and your backups closer.	e seus backups mais perto ainda.
 api key	chave de API
 bit.ly, t.co and the like wait for your yes	bit.ly, t.co e semelhantes esperam seu sim
 browsing the web	navegando na web
-by almost	por quase
 can make mistakes. Check important changes.	pode cometer erros. Verifique alterações importantes.
 chat model	modelo de chat
 Cl0de classic	Cl0de classic
@@ -1690,7 +1689,6 @@ GitHub limits how often a network can check. Try again in an hour.	O GitHub limi
 GitHub is having trouble right now. Try again later.	O GitHub está com problemas agora. Tente mais tarde.
 No connection to GitHub. Check the internet and try again.	Sem conexão com o GitHub. Verifique a internet e tente de novo.
 Cl0de on the web	Cl0de na web
-Made by almost	Feito por almost
 Other apps from the same hands	Outros apps das mesmas mãos
 Telegram channel	Canal no Telegram
 News, test builds and the chat	Novidades, builds de teste e o chat
@@ -1698,7 +1696,6 @@ Support the project	Apoiar o projeto
 Help keep Cl0de going	Ajude o Cl0de a continuar
 Sponsor	Patrocinador
 AIWorldXD on Telegram	AIWorldXD no Telegram
-almost_offi: news and test builds	almost_offi: novidades e builds de teste
 Hide	Ocultar
 Send again	Enviar de novo
 The reply didn't start	A resposta não começou
@@ -2833,3 +2830,5 @@ Paste an MCP server URL, or the command that starts a local one, for example npx
 0.1.2 test2	0.1.2 test2
 No more parcel crash	Sem mais crash de parcel
 Sharing or copying a very long reply, a big notification, or a large home-screen widget could crash the app. Those are now cut to a safe size at the door, and the cut is said out loud	Partilhar ou copiar uma resposta muito longa, uma notificação grande ou um widget grande podia fechar a app. Agora tudo é cortado para um tamanho seguro logo à entrada, e o corte é dito abertamente
+by levv	by levv
+0.1.2 test3	0.1.2 test3

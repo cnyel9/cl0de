@@ -366,7 +366,7 @@ private fun KimiIntro(t: Float) {
 /**
  * The new Cl0de splash on paper: the mascot drops a little and settles, blinks and glances left and
  * right, "Cl0de" rises under it one letter at a time while a 1px line draws out from the middle, and
- * "almost" shows at the bottom. On exit everything lifts 8 dp and fades. Flat color, no glow.
+ * "by levv" shows at the bottom. On exit everything lifts 8 dp and fades. Flat color, no glow.
  */
 @Composable
 private fun AlmostIntro(t: Float, exit: Float) {
@@ -413,7 +413,7 @@ private fun AlmostIntro(t: Float, exit: Float) {
                 drawRect(c.border, Offset(size.width / 2 - half, 0f), Size(half * 2, size.height.coerceAtLeast(1f)))
             }
         }
-        AlmostMark(
+        Mark("by levv",
             15.sp,
             Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp).graphicsLayer { alpha = seg(t, 0.55f, 0.8f) },
             ink = c.textDim,

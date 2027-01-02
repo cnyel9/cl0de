@@ -226,7 +226,7 @@ object WhatsNew {
             "A task cut off by a stopped server can continue by itself (Server settings)",
         ),
         "0.0.3 beta-1" to listOf(
-            "A new look in the almost style: paper colors, bigger menus and settings, calm animations",
+            "A new look in the new style: paper colors, bigger menus and settings, calm animations",
             "Charts and pictures right in a reply: ask for a graph or a drawing",
             "Long replies split into cards at each heading, toggle it in the chat's menu",
             "The agent's question pops up like in Claude, with a mic for your own answer",

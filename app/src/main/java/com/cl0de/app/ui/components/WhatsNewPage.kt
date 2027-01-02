@@ -50,7 +50,7 @@ class Feature(val icon: ImageVector, val title: String, val text: String)
 object WhatsNewFeatures {
     val byVersion: Map<String, List<Feature>> by lazy {
         mapOf(
-            "0.1.2 test2" to listOf(
+            "0.1.2 test3" to listOf(
                 Feature(Ic.Edit, "Edit code and use Git", "Open a file from Files or a reply and edit it in Cl0de. Git shows each changed file with its diff, stage and commit only what you pick, pull, push and fetch, and secret files like .env are kept out of commits"),
                 Feature(Ic.Puzzle, "Connectors in one tap", "Context7 and DeepWiki connect at once, GitHub read-only with your own token, and Fetch, Memory and Sequential Thinking install their runtime on the phone when you tap. The agent can also photograph a preview page and read its console errors"),
                 Feature(Ic.Bot, "Other agents, your accounts", "Codex, Claude Code and Antigravity install from their official sources and open in the terminal, where you sign in with your own account. DeepSeek models stay in the model menu, no heavy harness on the phone"),

@@ -870,13 +870,13 @@ Drawing a picture…	Menggambar gambar…
 Something else	Hal lain
 Cl0de has a new look	Cl0de memiliki tampilan baru
 Cl0de is updated	Cl0de diperbarui
-Calm paper colors, bigger menus, smoother chat. Made in the almost style.	Warna kertas yang tenang, menu lebih besar, chat lebih lancar. Dibuat dalam gaya almost.
+Calm paper colors, bigger menus, smoother chat. Made in the new style.	Warna kertas yang tenang, menu lebih besar, chat lebih lancar. Dibuat dalam gaya baru.
 Here is what changed in this version.	Berikut perubahan dalam versi ini.
 Got it	Mengerti
 Try the new design?	Coba desain baru?
 You can go back any time in Settings, Interface.	Anda dapat kembali kapan saja di Pengaturan, Antarmuka.
 Keep the old one	Pertahankan yang lama
-A new look in the almost style: paper colors, bigger menus and settings, calm animations	Tampilan baru dalam gaya almost: warna kertas, menu dan pengaturan lebih besar, animasi tenang
+A new look in the new style: paper colors, bigger menus and settings, calm animations	Tampilan baru dalam gaya baru: warna kertas, menu dan pengaturan lebih besar, animasi tenang
 Charts and pictures right in a reply: ask for a graph or a drawing	Grafik dan gambar langsung dalam balasan: minta grafik atau gambar
 Long replies split into cards at each heading, toggle it in the chat's menu	Balasan panjang dibagi menjadi kartu pada setiap judul, aktifkan di menu chat
 The agent's question pops up like in Claude, with a mic for your own answer	Pertanyaan agen muncul seperti di Claude, dengan mikrofon untuk jawaban Anda sendiri
@@ -1474,7 +1474,6 @@ and your backups closer.	dan cadangan Anda lebih dekat.
 api key	kunci api
 bit.ly, t.co and the like wait for your yes	bit.ly, t.co dan sejenisnya menunggu persetujuan Anda
 browsing the web	menjelajahi web
-by almost	hampir
 can make mistakes. Check important changes.	dapat membuat kesalahan. Periksa perubahan penting.
 chat model	model chat
 Cl0de classic	Cl0de classic
@@ -1690,7 +1689,6 @@ GitHub limits how often a network can check. Try again in an hour.	GitHub membat
 GitHub is having trouble right now. Try again later.	GitHub sedang mengalami masalah saat ini. Coba lagi nanti.
 No connection to GitHub. Check the internet and try again.	Tidak ada koneksi ke GitHub. Periksa internet Anda dan coba lagi.
 Cl0de on the web	Cl0de di web
-Made by almost	Dibuat oleh almost
 Other apps from the same hands	Aplikasi lain dari pembuat yang sama
 Telegram channel	Saluran Telegram
 News, test builds and the chat	Berita, build pengujian, dan chat
@@ -1698,7 +1696,6 @@ Support the project	Dukung proyek
 Help keep Cl0de going	Bantu agar Cl0de terus berjalan
 Sponsor	Sponsor
 AIWorldXD on Telegram	AIWorldXD di Telegram
-almost_offi: news and test builds	almost_offi: berita dan build pengujian
 Hide	Sembunyikan
 Send again	Kirim lagi
 The reply didn't start	Balasan tidak dimulai
@@ -2903,3 +2900,5 @@ Paste an MCP server URL, or the command that starts a local one, for example npx
 0.1.2 test2	0.1.2 test2
 No more parcel crash	Crash parcel selesai
 Sharing or copying a very long reply, a big notification, or a large home-screen widget could crash the app. Those are now cut to a safe size at the door, and the cut is said out loud	Berbagi atau menyalin balasan sangat panjang, notifikasi besar, atau widget layar utama besar bisa membuat aplikasi crash. Sekarang semuanya dipotong ke ukuran aman sejak awal, dan potongannya dikatakan terang-terangan
+by levv	by levv
+0.1.2 test3	0.1.2 test3
