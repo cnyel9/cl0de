@@ -2832,3 +2832,4 @@ No more parcel crash	Sem mais crash de parcel
 Sharing or copying a very long reply, a big notification, or a large home-screen widget could crash the app. Those are now cut to a safe size at the door, and the cut is said out loud	Partilhar ou copiar uma resposta muito longa, uma notificação grande ou um widget grande podia fechar a app. Agora tudo é cortado para um tamanho seguro logo à entrada, e o corte é dito abertamente
 by levv	by levv
 0.1.2 test3	0.1.2 test3
+0.1.2	0.1.2

@@ -50,7 +50,7 @@ class Feature(val icon: ImageVector, val title: String, val text: String)
 object WhatsNewFeatures {
     val byVersion: Map<String, List<Feature>> by lazy {
         mapOf(
-            "0.1.2 test3" to listOf(
+            "0.1.2" to listOf(
                 Feature(Ic.Edit, "Edit code and use Git", "Open a file from Files or a reply and edit it in Cl0de. Git shows each changed file with its diff, stage and commit only what you pick, pull, push and fetch, and secret files like .env are kept out of commits"),
                 Feature(Ic.Puzzle, "Connectors in one tap", "Context7 and DeepWiki connect at once, GitHub read-only with your own token, and Fetch, Memory and Sequential Thinking install their runtime on the phone when you tap. The agent can also photograph a preview page and read its console errors"),
                 Feature(Ic.Bot, "Other agents, your accounts", "Codex, Claude Code and Antigravity install from their official sources and open in the terminal, where you sign in with your own account. DeepSeek models stay in the model menu, no heavy harness on the phone"),
@@ -67,109 +67,12 @@ object WhatsNewFeatures {
                 Feature(Ic.Moon, "Work goes on with the screen off", "Long tasks keep running while the phone is locked, and a notification tells you when they finish or need your yes"),
                 Feature(Ic.Check, "Smaller and in Indonesian", "The app starts in Indonesian, Deep is the first model on a fresh install, setup downloads resume after a dropped connection, and the APK shrank from 17.5 MB to about 7 MB"),
             ),
-            "0.0.5 beta-3" to listOf(
-                Feature(Ic.Users, "An orchestra", "A big task is split between players: one looks around, one builds, one checks. The score in the chat shows who worked and when. Turn it on in Settings, Orchestra"),
-                Feature(Ic.Phone, "Your files, right where they are", "The agent can work with your downloads, photos and documents. Allow it in Settings, Phone tools, Files on this phone"),
-                Feature(Ic.Zap, "It can stop asking", "With Shizuku on, let it run commands and use the screen without a question each time. It still asks before deleting, unless you allow that too"),
-                Feature(Ic.Sparkle, "Four new mini games", "Rain catch, Cloud snake, Flying cloud and Four in a row, in Mini game"),
-                Feature(Ic.Check, "Fixed", "A message sent again no longer shows twice, a silent free model is swapped after 45 seconds, and long text no longer pushes the buttons out of a window"),
-            ),
-            "0.0.5 beta-2 fix-2" to listOf(
-                Feature(Ic.Globe, "Free models closed in your country are skipped", "When a free model runs out, the app no longer stops at one that doesn't work where you are. It takes the next one and says why"),
-            ),
-            "0.0.5 beta-2 fix-1" to listOf(
-                Feature(Ic.Warning, "The right reason when a balance is empty", "A paid model with no money on the OpenCode account said the key's limit was used up and would come back. Now it says the model costs money"),
-            ),
-            "0.0.5 beta-2" to listOf(
-                Feature(Ic.Phone, "It can use your phone", "Free up space, change Android's settings, sort files, tap through other apps. It needs the free Shizuku app: Settings, Phone tools, Control the phone. The agent shows each command that changes something and waits for your yes"),
-                Feature(Ic.Image, "It makes pictures", "Ask for a photo, a logo or a wallpaper. A free service draws them, or your own key: Settings, Sub-agents, Pictures"),
-                Feature(Ic.Warning, "Refusals in plain words", "When a model doesn't answer, you see why: it costs money, your key's limit is used up, or the provider switched it off"),
-                Feature(Ic.Check, "Fixed", "Free models that no longer exist are gone from the menu, and the \"Remember this?\" card is back"),
-            ),
-            "0.0.5 beta-1 fix-4" to listOf(
-                Feature(Ic.Clock, "Send while it works", "Type a message and choose: add it now, send it when the task is done, or stop the task and send it"),
-                Feature(Ic.Check, "Gemini no longer stops midway", "A step that ended without an answer broke the whole task. The agent now carries on"),
-                Feature(Ic.Key, "A shorter OpenCode sign-in", "After you sign in, the page with the keys opens at once"),
-            ),
-            "0.0.5 beta-1 fix-3" to listOf(
-                Feature(Ic.Moon, "The server rests when you leave", "Swipe the app away with nothing running and the server stops. Work in progress is finished first"),
-                Feature(Ic.Refresh, "It starts again after Force Stop", "What was left from before is cleared away, and a taken port is no longer a dead end"),
-                Feature(Ic.ListCheck, "Choose where the steps are", "The whole list in the chat, or one line above the input: Settings, Appearance, Side menu and layout"),
-            ),
-            "0.0.5 beta-1 fix-2" to listOf(
-                Feature(Ic.Image, "Your own picture behind the chat", "Pick it in Settings, Appearance, and dim it as much as you need to read the text"),
-            ),
-            "0.0.5 beta-1 fix-1" to listOf(
-                Feature(Ic.Key, "A provider stays disconnected", "The last one used to come back to the list. When the server refuses, you now see why, and you can add it again any time"),
-                Feature(Ic.Folder, "Chats with files answer again", "Some chats stopped after a ZIP or another file. They go on now, the old ones too"),
-                Feature(Ic.Phone, "A broken picture repairs itself", "On some phones the screen fell apart into triangles. The app now notices it and draws in a safer way"),
-                Feature(Ic.Copy, "The key is picked up after you copy it", "Copy it in the browser and come back. There is also a button to paste it"),
-            ),
-            "0.0.5 beta-1" to listOf(
-                Feature(Ic.Phone, "It makes Android apps", "Install the kit in Settings, OpenCode, Local server, then describe an app or a game. The agent builds an APK right on the phone, and you install it. This is the first version of it"),
-                Feature(Ic.Chart, "Long tasks use fewer tokens", "Old command output is shortened before it is sent again. The chat itself keeps everything"),
-                Feature(Ic.Clock, "A time limit for commands", "A command that hangs is stopped after 10 minutes, and the agent goes on. Change the limit in Settings, Sub-agents"),
-                Feature(Ic.Key, "Providers with the Anthropic format", "Custom provider in Providers now takes them too: paste the address and the key"),
-                Feature(Ic.FontSize, "A typeface of our own", "typ0, drawn by us, in the whole app"),
-                Feature(Ic.Check, "Fixed", "A crash after opening many chats, an error when you edited a message while the reply was still going, limits that disappeared on mobile data, a hint that ran under the microphone"),
-            ),
-            "0.0.4 beta-6" to listOf(
-                Feature(Ic.Sections, "Widgets for your home screen", "Say what you want to see there, and the agent makes it: a habit to tick off, the weather, days until something. One tap puts it on the home screen. They have settings, and come in packs"),
-                Feature(Ic.Wrench, "It fixes itself", "When a mistake in the settings, a broken file or a full phone stops the server, Cl0de finds the cause, repairs it and starts again. Your chats and files stay"),
-                Feature(Ic.Zap, "Starts faster", "Your chats and models are there as soon as the app opens, and the server is ready sooner. A start that hangs is caught within a minute"),
-                Feature(Ic.Refresh, "Free models step in for each other", "When one runs out or doesn't answer, the next one goes on from the same place"),
-                Feature(Ic.Plus, "Ask it to add things", "\"Add this connector\", \"make me a command for this\", \"the model is missing\": the agent sets it up in the chat, and it works from the next message"),
-                Feature(Ic.Key, "OpenCode Go in one sign-in", "Go and Zen in Providers open the guided sign-in, and one key turns on both"),
-                Feature(Ic.Check, "Fixed", "A crash while the server was still starting. If the app does close, it opens again by itself"),
-            ),
-            "0.0.4 beta-4" to listOf(
-                Feature(Ic.Sparkle, "What to do next", "When the work is done, the cloud sits on the input and offers the next step. The arrow sends it, a tap on the cloud shows another, or just type your own"),
-                Feature(Ic.Image, "Games and pages in the chat", "A picture, the name and one button: Play or Open"),
-                Feature(Ic.Eye, "A new preview", "The page takes the whole screen. When something breaks on it, one tap asks the agent to fix it"),
-                Feature(Ic.Shield, "Replies start on more phones", "A first load that was cut off heals itself, and Xiaomi, Infinix and others get a button to their Autostart page"),
-                Feature(Ic.Check, "The plan in the chat", "While the agent works you see what is done, what it is on and what is left"),
-                Feature(Ic.Menu, "Shorter menus", "Copy, select and share side by side on a message, the rare things under More. Chats show their time and go by days"),
-                Feature(Ic.Wrench, "Fixed", "Replies that never started, a black screen instead of a game, a bar over selected text that covered half the screen, Reply and Read aloud wiping what you had copied, the first start waiting for a 30 MB download"),
-            ),
-            "0.0.4 beta-3" to listOf(
-                Feature(Ic.Sliders, "Ask for a setting", "\"Make the text bigger\", \"turn on the dark theme\": Cl0de changes its own settings, and the switch is right in the chat"),
-                Feature(Ic.Code, "Watch it write", "A file appears line by line while the agent writes it. Code has clear colors, and tables fit the screen"),
-                Feature(Ic.Search, "Find in chat", "Search inside the open chat and step between the places. It's in ⋯"),
-                Feature(Ic.Share, "A chat as a file", "The whole chat in Markdown, to keep or to send"),
-                Feature(Ic.Sparkle, "Softer to the touch", "Switches, choices and dialogs move and feel better, and About is new"),
-                Feature(Ic.Scroll, "Long chats go on by themselves", "When a provider says a request is too big, the chat is shortened and the task continues"),
-                Feature(Ic.Folder, "Several files at once", "Hold a file in Files, pick more, then delete or share them together"),
-                Feature(Ic.Refresh, "Restart a bot", "One button in Integrations, and the agent restarts it itself after changing its code"),
-                Feature(Ic.ArrowUp, "Enter sends", "With a keyboard connected. Settings, Enter key changes it"),
-                Feature(Ic.Clock, "Weekly tasks on your day", "Pick the day, and a task starts the server itself if it sleeps"),
-                Feature(Ic.Check, "Fixed", "Messages lost when you left a chat, a chat that went quiet after Stop, the server restarting while it was busy, signing in to OpenCode that never finished, long commands cut off after two minutes, downloads starting over, iPhone photos, chess on a wide screen, crashes in Artifacts and the memory graph"),
-            ),
-            "0.0.4 beta-2" to listOf(
-                Feature(Ic.Globe, "Your own language", "Didn't find yours? In Settings, Language the agent translates the app in a chat"),
-                Feature(Ic.Wrench, "Problems fixed in a chat", "Tell the agent what's wrong: it fixes the server's setup itself or writes the report for you"),
-                Feature(Ic.Chart, "Reply speed", "Tokens a second and the wait for the first word, under every reply"),
-                Feature(Ic.Key, "Your saved keys", "Every key you've entered, shown after the phone's lock"),
-                Feature(Ic.Shield, "Safer", "The agent asks before it reads your clipboard or opens a link"),
-                Feature(Ic.Check, "Fixed", "Reading aloud that didn't stop, notifications that stayed, plan steps, helper cards you couldn't hide, the server restarting on some phones, the thinking level resetting, the models hint with a provider connected"),
-            ),
-            "0.0.4 beta-1" to listOf(
-                Feature(Ic.Sparkle, "Think deeper", "Under a reply, ⋯ asks the same again at the model's deepest thinking"),
-                Feature(Ic.Chart, "Your plan's limits", "ChatGPT, Claude, Copilot and Go show their own numbers for the model in use"),
-                Feature(Ic.Menu, "Quieter and simpler", "Fewer colors, cleaner menus, and everything in the language you chose"),
-                Feature(Ic.Back, "Back follows your finger", "Swipe back and the screen moves with you, the side menu too"),
-                Feature(Ic.Drive, "Storage", "See what takes space and clear it in one tap. Cl0de tells you when it grows past 3 GB"),
-                Feature(Ic.Folder, "A folder for each chat", "What you send and what the agent makes stay with their chat and go with it"),
-                Feature(Ic.Waveform, "Voice mode", "One quiet shape that listens, thinks and talks"),
-                Feature(Ic.Terminal, "Files and Terminal", "Look through everything in Ubuntu and run commands yourself, in OpenCode settings"),
-                Feature(Ic.Clock, "Questions don't stall a task", "No answer in 10 minutes and the agent picks the best option itself"),
-                Feature(Ic.Check, "Fixes", "Saving several files, menus that showed the chat through them, screens that blinked after back, photo crop, big files"),
-            ),
         )
     }
 }
 
 /** A version with a name of its own: shown big instead of "What's new". */
-val WhatsNewHeadline = mapOf("0.0.4 beta-2" to "Mega Bug Fix")
+val WhatsNewHeadline = emptyMap<String, String>()
 
 /** "What's new" opened by hand from About: shows the newest version's page again. */
 object WhatsNewUi { var open by androidx.compose.runtime.mutableStateOf(false) }
@@ -198,7 +101,7 @@ fun WhatsNewPage(version: String, features: List<Feature>, onDone: () -> Unit) {
                 .graphicsLayer { translationY = (1f - enter.value) * 24.dp.toPx() },
         ) {
             // the octopus of this version's picture shows the new things itself
-            if (version == "0.1.1") { Spacer(Modifier.height(20.dp)); OctopusDemo(Modifier.riseIn(0)); Spacer(Modifier.height(24.dp)) }
+            if (version == "0.1.2") { Spacer(Modifier.height(20.dp)); OctopusDemo(Modifier.riseIn(0)); Spacer(Modifier.height(24.dp)) }
             else OrbitMark(Modifier.fillMaxWidth().height(260.dp).riseIn(0), dot = c.text.copy(alpha = 0.62f), line = c.text.copy(alpha = 0.16f))
             Txt(version, Modifier.riseIn(0), size = 14.sp, color = c.textDim, raw = true)
             Spacer(Modifier.height(4.dp))
