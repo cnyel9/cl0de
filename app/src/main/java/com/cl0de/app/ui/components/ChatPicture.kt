@@ -113,7 +113,7 @@ object ChatPicture {
 /** Draws [ChatPicture] over the page, fading in when it was not read yet. */
 @Composable
 fun Modifier.chatPicture(): Modifier {
-    if (Graph.prefs.chatBackground.isBlank()) return this
+    if (Graph.prefs.chatBackground.isBlank() || Graph.prefs.lightMode) return this
     val ctx = LocalContext.current
     LaunchedEffect(Graph.prefs.chatBackground) { ChatPicture.load(ctx) }
     val img = ChatPicture.shown

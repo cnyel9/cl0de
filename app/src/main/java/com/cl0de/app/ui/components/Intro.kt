@@ -85,7 +85,7 @@ private fun pop(t: Float, a: Float, b: Float): Float {
 @Composable
 fun IntroHost() {
     val replay by Intro.replay
-    var show by remember { mutableStateOf(!Intro.played && Graph.prefs.introEnabled) }
+    var show by remember { mutableStateOf(!Intro.played && Graph.prefs.introEnabled && !Graph.prefs.lightMode) }
     LaunchedEffect(replay) { if (replay > 0) show = true }
     if (!show) return
     val look = Oc.look.id

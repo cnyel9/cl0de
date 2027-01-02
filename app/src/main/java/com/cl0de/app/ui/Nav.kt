@@ -26,6 +26,9 @@ sealed interface Route {
     data object PermissionsCfg : Route
     data object Connectors : Route
     data object Agents : Route
+    /** Other agents' own CLIs (Codex, Claude Code, Antigravity), not the built-in agent settings. */
+    data object AgentClis : Route
+    data object AndroidBuild : Route
     data object Skills : Route
     /** "" is a new skill, "builtin:name" a built-in one. */
     data class SkillEdit(val name: String) : Route
@@ -52,6 +55,8 @@ sealed interface Route {
     data object Terminal : Route
     /** The local Ubuntu's files, from [path] (a path inside Ubuntu). */
     data class Files(val path: String) : Route
+    /** Edit one text file on this phone, by its path inside Ubuntu. */
+    data class Editor(val path: String) : Route
     data class Preview(val url: String, val sessionId: String?) : Route
 }
 
@@ -111,6 +116,8 @@ object NavMemory {
         Route.PermissionsCfg,
         Route.Connectors,
         Route.Agents,
+        Route.AgentClis,
+        Route.AndroidBuild,
         Route.Skills,
         Route.Widgets,
         Route.Server,

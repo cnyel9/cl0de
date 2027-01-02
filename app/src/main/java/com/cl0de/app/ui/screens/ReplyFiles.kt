@@ -68,7 +68,12 @@ fun FilesSheet(title: String, files: List<String>, directory: String?, onDismiss
     PickerFrame(title, onDismiss) {
         if (files.isEmpty()) Txt("Nothing changed yet.", Modifier.padding(24.dp), size = 15.sp, color = Oc.c.textDim)
         files.forEach { f ->
-            PickRow(f.substringAfterLast('/'), { onDismiss(); FileView.open(ViewSrc.Remote(f, directory)) }, icon = Ic.File,
+            PickRow(f.substringAfterLast('/'), {
+                onDismiss()
+                // on this phone the real file opens (and can be edited); a remote copy is read-only
+                if (com.cl0de.app.Graph.devices.isRemote) FileView.open(ViewSrc.Remote(f, directory))
+                else FileView.open(ViewSrc.Local(com.cl0de.app.Graph.paths.host(f)))
+            }, icon = Ic.File,
                 subtitle = f.substringBeforeLast('/', "").removePrefix(directory.orEmpty()).trimStart('/').ifBlank { null })
         }
     }

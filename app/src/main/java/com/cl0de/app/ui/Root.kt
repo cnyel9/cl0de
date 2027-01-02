@@ -250,6 +250,7 @@ private fun Shell(rt: RuntimeState) {
                 else -> if (r.startsWith("route:place:")) com.cl0de.app.ui.screens.spots.firstOrNull { it.title == r.removePrefix("route:place:") }?.let { drawer.slideClose(); nav.push(it.route) }
                     else if (r.startsWith("route:connect:")) { drawer.slideClose(); nav.push(Route.Connect(r.removePrefix("route:connect:"))) }
                     else if (r.startsWith("route:console:")) { drawer.slideClose(); nav.push(Route.ConsoleLogin(r.removePrefix("route:console:"))) }
+                    else if (r.startsWith("route:editor:")) { drawer.slideClose(); nav.push(Route.Editor(r.removePrefix("route:editor:"))) }
                     else if (r.startsWith("route:preview:")) { drawer.slideClose(); nav.push(Route.Preview(r.removePrefix("route:preview:"), (nav.current as? Route.Chat)?.id)) }
                     else if (!r.startsWith("route:")) nav.openChat(r)
             }
@@ -372,7 +373,7 @@ private fun Shell(rt: RuntimeState) {
                     val off = drawer.currentOffset.takeIf { !it.isNaN() } ?: if (drawer.isOpen) 0f else -sheetW
                     if (p > 0f) translationX = -off - 24.dp.toPx() * (1f - q)
                     alpha = q
-                    if (android.os.Build.VERSION.SDK_INT >= 31 && q < 0.999f) {
+                    if (android.os.Build.VERSION.SDK_INT >= 31 && q < 0.999f && !Graph.prefs.lightMode) {
                         val r = 18.dp.toPx() * (1f - q)
                         if (r > 0.5f) renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r)
                     }
@@ -421,7 +422,7 @@ private fun Shell(rt: RuntimeState) {
                     // Cl0de, as ChatGPT: the screen stays where it is and goes out of focus and dark under the menu
                     val q = p * (1f - menuBack.value / sheetW.coerceAtLeast(1f))
                     alpha = 1f - q
-                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    if (android.os.Build.VERSION.SDK_INT >= 31 && !Graph.prefs.lightMode) {
                         val r = 22.dp.toPx() * q
                         if (r > 0.5f) renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r)
                     }
@@ -466,7 +467,7 @@ private fun Shell(rt: RuntimeState) {
                   targetState = nav.current,
                   transitionSpec = {
                       when {
-                          nav.direction == 3 -> androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                          Graph.prefs.lightMode || nav.direction == 3 -> androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
                           nav.direction == 2 -> fadeIn(tween(Mo.SMALL, easing = Mo.Out)) togetherWith fadeOut(tween(Mo.SMALL, easing = Mo.Out))
                           // fast: the screen slides in within ~200 ms with a sharp start and a soft stop;
                           // the one underneath moves a quarter of the way (parallax) and dims
@@ -601,6 +602,8 @@ private fun RouteContent(r: Route, nav: Nav, open: () -> Unit) {
         Route.PermissionsCfg -> PermissionsScreen(nav)
         Route.Connectors -> ConnectorsScreen(nav)
         Route.Agents -> AgentsScreen(nav)
+        Route.AgentClis -> com.cl0de.app.ui.screens.AgentClisScreen(nav)
+        Route.AndroidBuild -> com.cl0de.app.ui.screens.AndroidBuildScreen(nav)
         Route.Skills -> SkillsScreen(nav)
         Route.Widgets -> com.cl0de.app.ui.screens.WidgetsScreen(nav)
         is Route.SkillEdit -> com.cl0de.app.ui.screens.SkillEditScreen(r.name, nav)
@@ -613,6 +616,7 @@ private fun RouteContent(r: Route, nav: Nav, open: () -> Unit) {
         Route.Storage -> com.cl0de.app.ui.screens.StorageScreen(nav)
         Route.Terminal -> com.cl0de.app.ui.screens.TerminalScreen(nav)
         is Route.Files -> com.cl0de.app.ui.screens.FilesScreen(r.path, nav)
+        is Route.Editor -> com.cl0de.app.ui.screens.EditorScreen(r.path, nav)
         Route.Appearance -> AppearanceScreen(nav)
         Route.SideMenu -> com.cl0de.app.ui.screens.SideMenuScreen(nav)
         Route.PhoneTools -> com.cl0de.app.ui.screens.PhoneToolsScreen(nav)
@@ -687,7 +691,13 @@ private fun ServerBanner(rt: RuntimeState) {
     val phantom = rt is RuntimeState.Crashed && Graph.runtime.recentCrashes >= 2 && Graph.runtime.androidKillsChildren()
     // a normal start is over in a moment and nothing waits for it: the banner is for a long one
     var long by remember { mutableStateOf(false) }
-    LaunchedEffect(rt is RuntimeState.Starting) { long = false; if (rt is RuntimeState.Starting) { delay(4_000); long = true } }
+    var veryLong by remember { mutableStateOf(false) }
+    LaunchedEffect(rt is RuntimeState.Starting) {
+        long = false; veryLong = false
+        if (rt is RuntimeState.Starting) { delay(4_000); long = true; delay(26_000); veryLong = true }
+    }
+    // half a minute or a second try: the banner stops pretending this is a normal start
+    val honest = (rt is RuntimeState.Starting && (veryLong || rt.attempt >= 2)) || (rt is RuntimeState.Crashed && rt.gaveUp)
     val show = !online || (if (remoteId.isNotEmpty()) !connected else rt is RuntimeState.Starting && long || rt is RuntimeState.Crashed || rt is RuntimeState.Stopped || lost)
     Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) {
         // drops in from under the top bar and goes back up there
@@ -699,12 +709,13 @@ private fun ServerBanner(rt: RuntimeState) {
             val cloud = Oc.look.id == "cloud" || Oc.almost
             Row(
                 Modifier.padding(horizontal = 16.dp).clip(Oc.pill).background(c.surfaceHigh).border(1.dp, c.border, Oc.pill).animateContentSize(tween(Mo.SMALL, easing = Mo.Out))
-                    .clickable(enabled = remoteId.isEmpty() && rt !is RuntimeState.Starting) {
+                    .clickable(enabled = remoteId.isEmpty() && (rt !is RuntimeState.Starting || honest)) {
                         when {
                             !Graph.paths.localSupported -> Graph.chats.openRequest.value = "route:code"
                             // a silent server: its log and the background settings are on the Server screen
                             lost && serverSilent -> Graph.chats.openRequest.value = "route:server"
                             // Android keeps killing proot: the fix is one switch in Developer options
+                            honest -> Graph.chats.openRequest.value = "route:server"
                             rt is RuntimeState.Crashed && phantom -> runCatching {
                                 ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                             }.onFailure { Graph.chats.openRequest.value = "route:server" }
@@ -718,8 +729,15 @@ private fun ServerBanner(rt: RuntimeState) {
                 else if (lost && rt is RuntimeState.Running && serverSilent) { Spinner(16.dp, stroke = 2.dp); Spacer(Modifier.width(10.dp)); Txt("The local server isn't answering. Tap for its log", size = 14.sp, color = c.textDim) }
                 else if (lost && rt is RuntimeState.Running) { Spinner(16.dp, stroke = 2.dp); Spacer(Modifier.width(10.dp)); Txt("Server works, updates reconnecting…", size = 14.sp, color = c.textDim) }
                 else when (rt) {
-                    is RuntimeState.Starting -> { Spinner(16.dp, stroke = 2.dp); Spacer(Modifier.width(10.dp)); Txt("Starting local server…", size = 14.sp) }
-                    is RuntimeState.Crashed -> { if (cloud) { com.cl0de.app.ui.components.MiniCloudIcon(22.dp, com.cl0de.app.ui.components.MiniMood.Rain); Spacer(Modifier.width(10.dp)) }; Txt(if (phantom) "Android keeps stopping the server. Tap and turn on “Disable child process restrictions”" else "Server crashed. Tap to restart", size = 14.sp, color = c.danger) }
+                    is RuntimeState.Starting -> {
+                        Spinner(16.dp, stroke = 2.dp); Spacer(Modifier.width(10.dp))
+                        Txt(
+                            if (honest) com.cl0de.app.data.I18n.t("The server has not started yet (try %d). Tap for its log and the choices.").replace("%d", rt.attempt.toString())
+                            else "Starting local server…",
+                            size = 14.sp, color = if (honest) c.warn else c.text,
+                        )
+                    }
+                    is RuntimeState.Crashed -> { if (cloud) { com.cl0de.app.ui.components.MiniCloudIcon(22.dp, com.cl0de.app.ui.components.MiniMood.Rain); Spacer(Modifier.width(10.dp)) }; Txt(if (phantom) "Android keeps stopping the server. Tap and turn on “Disable child process restrictions”" else rt.message, size = 14.sp, color = c.danger) }
                     else -> if (!Graph.paths.localSupported) Txt("This phone can't run OpenCode. Tap to connect a computer", size = 14.sp, color = c.textDim)
                         else { if (cloud) { com.cl0de.app.ui.components.MiniCloudIcon(22.dp, com.cl0de.app.ui.components.MiniMood.Sleep); Spacer(Modifier.width(10.dp)) }; Txt("Server stopped. Tap to start", size = 14.sp, color = c.textDim) }
                 }

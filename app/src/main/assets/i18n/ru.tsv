@@ -2695,3 +2695,132 @@ Work goes on with the screen off	Работа идёт при выключенн
 Long tasks keep running while the phone is locked, and a notification tells you when they finish or need your yes	Долгие задачи идут при заблокированном телефоне, а уведомление скажет, когда они готовы или нужно ваше да
 Smaller and in Indonesian	Меньше и на индонезийском
 The app starts in Indonesian, Deep is the first model on a fresh install, setup downloads resume after a dropped connection, and the APK shrank from 17.5 MB to about 7 MB	Приложение стартует на индонезийском, Deep первая модель при чистой установке, загрузки подготовки продолжаются после обрыва связи, а APK уменьшился с 17,5 МБ до примерно 7 МБ
+The chats stayed busy, so nothing was written. Try again when the reply is done.	Чаты были заняты, поэтому ничего не записано. Попробуйте снова, когда ответ завершится.
+Nothing to download	Нечего скачивать
+GitHub token	Токен GitHub
+Fetch a web page and hand it to the agent as readable text. Pages it fetches are untrusted input, like anything from the web.	Загружает веб-страницу и передаёт агенту как читаемый текст. Загруженные страницы — недоверенный ввод, как всё из сети.
+uv runtime, about 15 MB once, plus the Fetch package	среда uv, около 15 МБ один раз, плюс пакет Fetch
+Node 24 runtime, about 45 MB once, plus the Memory package	среда Node 24, около 45 МБ один раз, плюс пакет Memory
+Node 24 runtime, about 45 MB once, plus the package	среда Node 24, около 45 МБ один раз, плюс пакет
+did not answer	не ответил
+The local environment could not run on this phone. This is usually a limit of the phone or Android, not the connection. Try compatibility mode on the server page, or connect a computer instead. The exact output is in the log below.	Локальная среда не смогла запуститься на этом телефоне. Обычно это ограничение телефона или Android, а не соединения. Попробуйте режим совместимости на странице сервера или подключите компьютер. Точный вывод — в логе ниже.
+The server has not started yet (try %d). Tap for its log and the choices.	Сервер ещё не запустился (попытка %d). Нажмите для лога и вариантов.
+Edit code and use Git	Редактировать код и пользоваться Git
+Open a file from Files or a reply and edit it in Cl0de. Git shows each changed file with its diff, stage and commit only what you pick, pull, push and fetch, and secret files like .env are kept out of commits	Откройте файл из «Файлов» или ответа и редактируйте в Cl0de. Git показывает каждый изменённый файл с diff, stage и commit только выбранного, pull, push и fetch, а секретные файлы вроде .env не попадают в коммиты
+Connectors in one tap	Коннекторы в одно нажатие
+Context7 and DeepWiki connect at once, GitHub read-only with your own token, and Fetch, Memory and Sequential Thinking install their runtime on the phone when you tap. The agent can also photograph a preview page and read its console errors	Context7 и DeepWiki подключаются сразу, GitHub только для чтения с вашим токеном, а Fetch, Memory и Sequential Thinking устанавливают свою среду на телефон по нажатию. Агент также может сфотографировать страницу превью и прочитать ошибки консоли
+Other agents, your accounts	Другие агенты, ваши аккаунты
+Codex, Claude Code and Antigravity install from their official sources and open in the terminal, where you sign in with your own account. DeepSeek models stay in the model menu, no heavy harness on the phone	Codex, Claude Code и Antigravity устанавливаются из официальных источников и открываются в терминале, где вы входите со своим аккаунтом. Модели DeepSeek остаются в меню моделей, без тяжёлой обвязки на телефоне
+Build Android apps here	Собирать Android-приложения здесь
+Install the build kit once, then build a plain Java app or wrap a web page into an APK and install it from Cl0de. No Gradle, Kotlin or Compose on the phone, and the page says so plainly	Установите набор сборки один раз, затем собирайте обычное Java-приложение или оборачивайте веб-страницу в APK и устанавливайте из Cl0de. Без Gradle, Kotlin и Compose на телефоне, и страница честно об этом говорит
+Take back a task	Откатить задачу
+Under a reply that changed files, one quiet line says how many. Look at the diff, or put the files back as they were before the task, and bring the changes forward again. The chat itself stays	Под ответом, изменившим файлы, одна тихая строка говорит, сколько их. Посмотрите diff или верните файлы к состоянию до задачи и снова примените изменения. Сам чат остаётся
+Light mode and honest fixes	Лёгкий режим и честные исправления
+One switch in Settings turns off animation and effects for a slow phone. Chat search says when it is searching and when it can only search titles, and a server that cannot start now says how many tries it made and why	Один переключатель в настройках отключает анимацию и эффекты для медленного телефона. Поиск по чатам говорит, когда ищет и когда может искать только по заголовкам, а сервер, который не запускается, теперь говорит, сколько было попыток и почему
+Other agents	Другие агенты
+These install in the local environment on this phone, which is not active right now.	Они устанавливаются в локальную среду этого телефона, которая сейчас не активна.
+Installed	Установлено
+Not installed	Не установлено
+DeepSeek Harness is not installed here on purpose: it needs Node 22 or newer, takes about 0.74 to 1.3 GB, works with an API key rather than a subscription, and its own makers warn it is a developer preview that has not had a security audit. On this phone that is a heavy, risky install.	DeepSeek Harness здесь намеренно не устанавливается: нужен Node 22 или новее, занимает около 0,74–1,3 ГБ, работает с API-ключом, а не по подписке, и сами создатели предупреждают, что это developer preview без аудита безопасности. На этом телефоне это тяжёлая и рискованная установка.
+DeepSeek models themselves work fine here: pick one in the model menu through the providers you already have.	Сами модели DeepSeek здесь работают хорошо: выберите одну в меню моделей через уже имеющихся провайдеров.
+My App	Моё приложение
+Build Android apps	Собирать Android-приложения
+Building happens in the local environment on this phone, which is not active right now.	Сборка происходит в локальной среде этого телефона, которая сейчас не активна.
+Build kit	Набор сборки
+Kit installed	Набор установлен
+Kit not installed	Набор не установлен
+Java 17, aapt2, zipalign, apksigner, R8 and the Android 34 API, about 400 MB once	Java 17, aapt2, zipalign, apksigner, R8 и API Android 34, около 400 МБ один раз
+Install kit	Установить набор
+The build kit is ready.	Набор сборки готов.
+Java project	Java-проект
+Web wrapper	Веб-обёртка
+Folder with index.html	Папка с index.html
+App name	Название приложения
+Package	Пакет
+Project folder to create	Папка проекта для создания
+Project folder (AndroidManifest.xml and src/)	Папка проекта (AndroidManifest.xml и src/)
+Building…	Сборка…
+Build APK	Собрать APK
+Install the kit first, then build.	Сначала установите набор, затем собирайте.
+Install APK	Установить APK
+Android would not open the installer for this APK.	Android не открыл установщик для этого APK.
+Apps are signed with one key kept in the kit folder. Back that key up: without it, a later build cannot update an installed app.	Приложения подписываются одним ключом в папке набора. Сделайте резервную копию ключа: без него следующая сборка не обновит установленное приложение.
+About 160 MB download, 430 to 450 MB installed	Скачивание около 160 МБ, установлено 430–450 МБ
+Needs a ChatGPT Plus, Pro, Team, Edu or Enterprise plan, or a paid API key. Sign-in uses a device code, which works well on a phone.	Нужен план ChatGPT Plus, Pro, Team, Edu или Enterprise либо платный API-ключ. Вход по коду устройства, что удобно на телефоне.
+Its Linux sandbox cannot run inside this phone's environment, so sessions open with the sandbox off and approvals on: every risky step asks you first, and the environment itself is not a security wall.	Его Linux-песочница не может работать в среде этого телефона, поэтому сессии открываются с выключенной песочницей и включёнными подтверждениями: каждый рискованный шаг спрашивает сначала, а сама среда не является стеной безопасности.
+About 350 to 400 MB installed, and it updates itself	Установлено около 350–400 МБ, и обновляется само
+Needs a Claude Pro, Max, Team or Enterprise plan, or a Console API account. The free Claude plan does not include it. Sign-in opens a browser page and you paste the code back into the terminal.	Нужен план Claude Pro, Max, Team или Enterprise либо аккаунт Console API. Бесплатный план Claude его не включает. Вход открывает страницу браузера, и вы вставляете код обратно в терминал.
+About 250 to 360 MB installed, plus its cache	Установлено около 250–360 МБ, плюс кэш
+It normally keeps its sign-in in a system keyring, which this environment does not have, so staying signed in is not guaranteed yet.	Обычно он хранит вход в системном keyring, которого в этой среде нет, поэтому сохранение входа пока не гарантировано.
+The files go back to how the task left them. The chat stays as it is.	Файлы вернутся к состоянию после задачи. Чат останется как есть.
+Only these files go back to how they were before the task. The chat stays as it is, and you can bring the changes forward again.	Только эти файлы вернутся к состоянию до задачи. Чат останется как есть, и изменения можно снова применить.
+A file over 10 MB was left out of the snapshot, so it does not move.	Файл больше 10 МБ не попал в снимок, поэтому не перемещается.
+Another chat was working in the same folder, so this may include its changes too.	Другой чат работал в той же папке, поэтому сюда могут попасть и его изменения.
+Changed outside the project folder, so not put back: %s	Изменено вне папки проекта, поэтому не возвращается: %s
+Secret-looking files like .env are never snapshotted, so they never move either.	Файлы, похожие на секреты, вроде .env, никогда не попадают в снимок и никогда не перемещаются.
+Some files changed since	Некоторые файлы изменились с тех пор
+Overwrite them	Перезаписать их
+Keep mine	Оставить мои
+These no longer match what the task left, probably because you edited them yourself. Nothing was overwritten. Overwriting throws those later edits away.	Они больше не совпадают с тем, что оставила задача, вероятно потому что вы редактировали их сами. Ничего не перезаписано. Перезапись выбросит эти поздние правки.
+Files changed	Изменённые файлы
+No diff to show. The file may be binary.	Нет diff для показа. Файл может быть бинарным.
+Changes put back	Изменения откачены
+%d files changed	Изменено файлов: %d
+Bring forward	Применить снова
+Put back	Откатить
+Bring these changes forward?	Применить эти изменения снова?
+Put these files back?	Откатить эти файлы?
+Could not save: the file could not be replaced.	Не удалось сохранить: файл нельзя заменить.
+This file can't be edited.	Этот файл нельзя редактировать.
+Could not save.	Не удалось сохранить.
+Editor	Редактор
+Redo	Повторить
+Find	Найти
+Find in file	Найти в файле
+Not found in this file	Не найдено в этом файле
+This file changed on disk	Этот файл изменился на диске
+Overwrite	Перезаписать
+Reload the file	Перезагрузить файл
+Leave without saving?	Выйти без сохранения?
+Leave	Выйти
+Stay	Остаться
+Your edits to this file are not saved yet.	Ваши правки этого файла ещё не сохранены.
+This file is not here anymore.	Этого файла здесь больше нет.
+This is a link to another file. Open the real file to edit it.	Это ссылка на другой файл. Откройте настоящий файл для редактирования.
+This file is bigger than 512 KB, so it opens read-only in the viewer instead of the editor.	Этот файл больше 512 КБ, поэтому открывается только для чтения в просмотрщике, а не в редакторе.
+This does not look like a text file.	Это не похоже на текстовый файл.
+This file is not UTF-8 text, so the editor will not touch it.	Этот файл не является текстом UTF-8, поэтому редактор его не тронет.
+No remote yet, so push and pull have nowhere to go. The agent can add one, or GitHub sign-in can create the repository.	Удалённого репозитория ещё нет, поэтому push и pull некуда идти. Агент может добавить его, или вход в GitHub создаст репозиторий.
+Git does not know who is committing yet. Set a name and email once:	Git ещё не знает, кто делает коммит. Задайте имя и email один раз:
+Save identity	Сохранить личность
+Discard	Отбросить
+Commit %d staged	Коммит staged: %d
+Commit all except secrets	Коммит всего, кроме секретов
+Fetching…	Получение…
+Show unstaged	Показать unstaged
+Show staged	Показать staged
+Ignore this file	Игнорировать этот файл
+Could not write .gitignore	Не удалось записать .gitignore
+No diff to show. The file may be binary, or already the same as the last commit.	Нет diff для показа. Файл может быть бинарным или уже совпадать с последним коммитом.
+Discard changes to this file?	Отбросить изменения этого файла?
+The file itself is deleted. This cannot be undone.	Сам файл удаляется. Это нельзя отменить.
+Staged and unstaged changes go back to the last commit. This cannot be undone.	Изменения staged и unstaged вернутся к последнему коммиту. Это нельзя отменить.
+Commit secret-looking files?	Коммитить файлы, похожие на секреты?
+Commit them	Коммитить их
+Anyone who gets this repository gets these files. Only commit them if that is really what you want.	Любой, кто получит этот репозиторий, получит эти файлы. Коммитьте только если действительно этого хотите.
+Starting one also writes a basic .gitignore, so .env and build folders stay out of commits.	Начало также записывает базовый .gitignore, поэтому .env и папки сборки остаются вне коммитов.
+Install failed	Установка не удалась
+Catalog	Каталог
+Local catalog servers install on this phone, so they are hidden while a remote device is active. Remote ones still work.	Локальные серверы каталога устанавливаются на этот телефон, поэтому скрыты при активном удалённом устройстве. Удалённые продолжают работать.
+It is stored only in this phone's config, and a backup without keys leaves it out.	Это хранится только в конфиге этого телефона, а резервная копия без ключей его не включает.
+Remove this connector?	Удалить этот коннектор?
+Its entry and any token in it leave the config. The agent loses its tools at once.	Его запись и любой токен в ней покидают конфиг. Агент сразу теряет его инструменты.
+Starting, try %d…	Запуск, попытка %d…
+Searching…	Поиск…
+Message text can't be searched on a remote device, only titles are searched here.	Текст сообщений нельзя искать на удалённом устройстве, здесь ищутся только заголовки.
+The chat database is not on this phone yet, so only titles are searched.	Базы чатов ещё нет на этом телефоне, поэтому ищутся только заголовки.
+Searching message text failed, so only titles are shown.	Поиск по тексту сообщений не удался, поэтому показаны только заголовки.
+Codex, Claude Code, Antigravity with your own accounts	Codex, Claude Code, Antigravity с вашими аккаунтами
+Plain Java or a web wrapper, built on this phone	Обычная Java или веб-обёртка, собирается на этом телефоне
+Light mode	Лёгкий режим
+Turns off animation and effects for a slow phone. The server and agent stay the same	Отключает анимацию и эффекты для медленного телефона. Сервер и агент остаются прежними

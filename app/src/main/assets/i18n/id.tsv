@@ -2765,3 +2765,132 @@ Work goes on with the screen off	Kerja lanjut layar mati
 Long tasks keep running while the phone is locked, and a notification tells you when they finish or need your yes	Tugas panjang tetap jalan saat HP dikunci, notifikasi memberitahu saat selesai atau butuh izinmu
 Smaller and in Indonesian	Lebih kecil dan Bahasa Indonesia
 The app starts in Indonesian, Deep is the first model on a fresh install, setup downloads resume after a dropped connection, and the APK shrank from 17.5 MB to about 7 MB	Aplikasi mulai Bahasa Indonesia, Deep model pertama pasang baru, unduhan penyiapan lanjut sesudah koneksi putus, dan APK susut dari 17,5 MB jadi sekitar 7 MB
+The chats stayed busy, so nothing was written. Try again when the reply is done.	Chat masih sibuk, jadi tidak ada yang ditulis. Coba lagi sesudah balasan selesai.
+Nothing to download	Tidak ada yang diunduh
+GitHub token	Token GitHub
+Fetch a web page and hand it to the agent as readable text. Pages it fetches are untrusted input, like anything from the web.	Ambil halaman web dan serahkan ke agen sebagai teks yang terbaca. Halaman yang diambil adalah masukan tidak tepercaya, seperti apa pun dari web.
+uv runtime, about 15 MB once, plus the Fetch package	runtime uv, sekitar 15 MB sekali, plus paket Fetch
+Node 24 runtime, about 45 MB once, plus the Memory package	runtime Node 24, sekitar 45 MB sekali, plus paket Memory
+Node 24 runtime, about 45 MB once, plus the package	runtime Node 24, sekitar 45 MB sekali, plus paketnya
+did not answer	tidak menjawab
+The local environment could not run on this phone. This is usually a limit of the phone or Android, not the connection. Try compatibility mode on the server page, or connect a computer instead. The exact output is in the log below.	Lingkungan lokal tidak bisa jalan di HP ini. Biasanya ini batas HP atau Android, bukan koneksi. Coba mode kompatibilitas di halaman server, atau hubungkan komputer. Output persisnya ada di log bawah.
+The server has not started yet (try %d). Tap for its log and the choices.	Server belum mulai (percobaan %d). Ketuk untuk log dan pilihannya.
+Edit code and use Git	Edit kode dan pakai Git
+Open a file from Files or a reply and edit it in Cl0de. Git shows each changed file with its diff, stage and commit only what you pick, pull, push and fetch, and secret files like .env are kept out of commits	Buka file dari Files atau balasan dan edit di Cl0de. Git menampilkan tiap file berubah dengan diff-nya, stage dan commit hanya yang kamu pilih, pull, push dan fetch, dan file rahasia seperti .env dijauhkan dari commit
+Connectors in one tap	Connectors sekali ketuk
+Context7 and DeepWiki connect at once, GitHub read-only with your own token, and Fetch, Memory and Sequential Thinking install their runtime on the phone when you tap. The agent can also photograph a preview page and read its console errors	Context7 dan DeepWiki langsung terhubung, GitHub read-only dengan tokenmu sendiri, dan Fetch, Memory dan Sequential Thinking memasang runtime-nya di HP saat kamu ketuk. Agen juga bisa memotret halaman preview dan membaca error console-nya
+Other agents, your accounts	Agen lain, akunmu
+Codex, Claude Code and Antigravity install from their official sources and open in the terminal, where you sign in with your own account. DeepSeek models stay in the model menu, no heavy harness on the phone	Codex, Claude Code dan Antigravity terpasang dari sumber resmi mereka dan terbuka di terminal, tempat kamu masuk dengan akunmu sendiri. Model DeepSeek tetap di menu model, tanpa harness berat di HP
+Build Android apps here	Bangun aplikasi Android di sini
+Install the build kit once, then build a plain Java app or wrap a web page into an APK and install it from Cl0de. No Gradle, Kotlin or Compose on the phone, and the page says so plainly	Pasang kit build sekali, lalu bangun aplikasi Java biasa atau bungkus halaman web jadi APK dan pasang dari Cl0de. Tanpa Gradle, Kotlin atau Compose di HP, dan halamannya mengatakannya terus terang
+Take back a task	Balikin tugas
+Under a reply that changed files, one quiet line says how many. Look at the diff, or put the files back as they were before the task, and bring the changes forward again. The chat itself stays	Di bawah balasan yang mengubah file, satu baris tenang menyebut jumlahnya. Lihat diff-nya, atau balikin file seperti sebelum tugas, dan majukan lagi perubahannya. Chat-nya sendiri tetap
+Light mode and honest fixes	Mode ringan dan perbaikan jujur
+One switch in Settings turns off animation and effects for a slow phone. Chat search says when it is searching and when it can only search titles, and a server that cannot start now says how many tries it made and why	Satu saklar di Pengaturan mematikan animasi dan efek untuk HP lambat. Cari chat mengatakan saat sedang mencari dan saat hanya bisa mencari judul, dan server yang tidak bisa mulai sekarang menyebut berapa kali mencoba dan kenapa
+Other agents	Agen lain
+These install in the local environment on this phone, which is not active right now.	Ini terpasang di lingkungan lokal HP ini, yang sedang tidak aktif sekarang.
+Installed	Terpasang
+Not installed	Belum terpasang
+DeepSeek Harness is not installed here on purpose: it needs Node 22 or newer, takes about 0.74 to 1.3 GB, works with an API key rather than a subscription, and its own makers warn it is a developer preview that has not had a security audit. On this phone that is a heavy, risky install.	DeepSeek Harness sengaja tidak dipasang di sini: butuh Node 22 atau lebih baru, makan sekitar 0,74 sampai 1,3 GB, bekerja dengan API key bukan langganan, dan pembuatnya sendiri memperingatkan ini developer preview yang belum diaudit keamanan. Di HP ini itu pemasangan yang berat dan berisiko.
+DeepSeek models themselves work fine here: pick one in the model menu through the providers you already have.	Model DeepSeek sendiri jalan baik di sini: pilih satu di menu model lewat provider yang sudah kamu punya.
+My App	Aplikasiku
+Build Android apps	Bangun aplikasi Android
+Building happens in the local environment on this phone, which is not active right now.	Pembangunan terjadi di lingkungan lokal HP ini, yang sedang tidak aktif sekarang.
+Build kit	Kit build
+Kit installed	Kit terpasang
+Kit not installed	Kit belum terpasang
+Java 17, aapt2, zipalign, apksigner, R8 and the Android 34 API, about 400 MB once	Java 17, aapt2, zipalign, apksigner, R8 dan API Android 34, sekitar 400 MB sekali
+Install kit	Pasang kit
+The build kit is ready.	Kit build siap.
+Java project	Proyek Java
+Web wrapper	Pembungkus web
+Folder with index.html	Folder berisi index.html
+App name	Nama aplikasi
+Package	Paket
+Project folder to create	Folder proyek yang dibuat
+Project folder (AndroidManifest.xml and src/)	Folder proyek (AndroidManifest.xml dan src/)
+Building…	Membangun…
+Build APK	Bangun APK
+Install the kit first, then build.	Pasang kit dulu, lalu bangun.
+Install APK	Pasang APK
+Android would not open the installer for this APK.	Android tidak mau membuka pemasang untuk APK ini.
+Apps are signed with one key kept in the kit folder. Back that key up: without it, a later build cannot update an installed app.	Aplikasi ditandatangani dengan satu kunci di folder kit. Cadangkan kunci itu: tanpa itu, build berikutnya tidak bisa memperbarui aplikasi terpasang.
+About 160 MB download, 430 to 450 MB installed	Unduhan sekitar 160 MB, terpasang 430 sampai 450 MB
+Needs a ChatGPT Plus, Pro, Team, Edu or Enterprise plan, or a paid API key. Sign-in uses a device code, which works well on a phone.	Butuh paket ChatGPT Plus, Pro, Team, Edu atau Enterprise, atau API key berbayar. Masuk memakai kode perangkat, yang enak di HP.
+Its Linux sandbox cannot run inside this phone's environment, so sessions open with the sandbox off and approvals on: every risky step asks you first, and the environment itself is not a security wall.	Sandbox Linux-nya tidak bisa jalan di lingkungan HP ini, jadi sesi terbuka dengan sandbox mati dan persetujuan nyala: tiap langkah berisiko bertanya dulu, dan lingkungannya sendiri bukan dinding keamanan.
+About 350 to 400 MB installed, and it updates itself	Terpasang sekitar 350 sampai 400 MB, dan memperbarui dirinya sendiri
+Needs a Claude Pro, Max, Team or Enterprise plan, or a Console API account. The free Claude plan does not include it. Sign-in opens a browser page and you paste the code back into the terminal.	Butuh paket Claude Pro, Max, Team atau Enterprise, atau akun API Console. Paket Claude gratis tidak termasuk. Masuk membuka halaman browser dan kamu menempel kodenya kembali ke terminal.
+About 250 to 360 MB installed, plus its cache	Terpasang sekitar 250 sampai 360 MB, plus cache-nya
+It normally keeps its sign-in in a system keyring, which this environment does not have, so staying signed in is not guaranteed yet.	Biasanya ia menyimpan masuknya di keyring sistem, yang tidak dimiliki lingkungan ini, jadi tetap masuk belum terjamin.
+The files go back to how the task left them. The chat stays as it is.	File kembali seperti ditinggalkan tugas. Chat tetap seperti adanya.
+Only these files go back to how they were before the task. The chat stays as it is, and you can bring the changes forward again.	Hanya file ini yang kembali seperti sebelum tugas. Chat tetap seperti adanya, dan kamu bisa memajukan lagi perubahannya.
+A file over 10 MB was left out of the snapshot, so it does not move.	File di atas 10 MB ditinggalkan dari snapshot, jadi tidak ikut bergerak.
+Another chat was working in the same folder, so this may include its changes too.	Chat lain bekerja di folder yang sama, jadi ini mungkin termasuk perubahannya juga.
+Changed outside the project folder, so not put back: %s	Berubah di luar folder proyek, jadi tidak dibalikin: %s
+Secret-looking files like .env are never snapshotted, so they never move either.	File mirip rahasia seperti .env tidak pernah di-snapshot, jadi tidak pernah bergerak juga.
+Some files changed since	Sebagian file berubah sesudahnya
+Overwrite them	Timpa mereka
+Keep mine	Pertahankan punyaku
+These no longer match what the task left, probably because you edited them yourself. Nothing was overwritten. Overwriting throws those later edits away.	Ini tidak lagi sama dengan yang ditinggalkan tugas, mungkin karena kamu mengeditnya sendiri. Tidak ada yang ditimpa. Menimpa membuang editan belakangan itu.
+Files changed	File berubah
+No diff to show. The file may be binary.	Tidak ada diff untuk ditampilkan. File mungkin biner.
+Changes put back	Perubahan dibalikin
+%d files changed	%d file berubah
+Bring forward	Majukan lagi
+Put back	Balikin
+Bring these changes forward?	Majukan lagi perubahan ini?
+Put these files back?	Balikin file ini?
+Could not save: the file could not be replaced.	Tidak bisa menyimpan: file tidak bisa diganti.
+This file can't be edited.	File ini tidak bisa diedit.
+Could not save.	Tidak bisa menyimpan.
+Editor	Editor
+Redo	Ulangi
+Find	Cari
+Find in file	Cari di file
+Not found in this file	Tidak ketemu di file ini
+This file changed on disk	File ini berubah di disk
+Overwrite	Timpa
+Reload the file	Muat ulang file
+Leave without saving?	Keluar tanpa menyimpan?
+Leave	Keluar
+Stay	Tetap
+Your edits to this file are not saved yet.	Editanmu ke file ini belum tersimpan.
+This file is not here anymore.	File ini sudah tidak ada di sini.
+This is a link to another file. Open the real file to edit it.	Ini tautan ke file lain. Buka file aslinya untuk mengedit.
+This file is bigger than 512 KB, so it opens read-only in the viewer instead of the editor.	File ini lebih besar dari 512 KB, jadi terbuka read-only di penampil, bukan editor.
+This does not look like a text file.	Ini tidak terlihat seperti file teks.
+This file is not UTF-8 text, so the editor will not touch it.	File ini bukan teks UTF-8, jadi editor tidak akan menyentuhnya.
+No remote yet, so push and pull have nowhere to go. The agent can add one, or GitHub sign-in can create the repository.	Belum ada remote, jadi push dan pull tidak punya tujuan. Agen bisa menambahkannya, atau masuk GitHub bisa membuat repositorinya.
+Git does not know who is committing yet. Set a name and email once:	Git belum tahu siapa yang commit. Atur nama dan email sekali:
+Save identity	Simpan identitas
+Discard	Buang
+Commit %d staged	Commit %d staged
+Commit all except secrets	Commit semua kecuali rahasia
+Fetching…	Mengambil…
+Show unstaged	Tampilkan unstaged
+Show staged	Tampilkan staged
+Ignore this file	Abaikan file ini
+Could not write .gitignore	Tidak bisa menulis .gitignore
+No diff to show. The file may be binary, or already the same as the last commit.	Tidak ada diff untuk ditampilkan. File mungkin biner, atau sudah sama dengan commit terakhir.
+Discard changes to this file?	Buang perubahan ke file ini?
+The file itself is deleted. This cannot be undone.	File itu sendiri terhapus. Ini tidak bisa dibatalkan.
+Staged and unstaged changes go back to the last commit. This cannot be undone.	Perubahan staged dan unstaged kembali ke commit terakhir. Ini tidak bisa dibatalkan.
+Commit secret-looking files?	Commit file mirip rahasia?
+Commit them	Commit mereka
+Anyone who gets this repository gets these files. Only commit them if that is really what you want.	Siapa pun yang mendapat repositori ini mendapat file ini. Commit hanya bila itu benar-benar maumu.
+Starting one also writes a basic .gitignore, so .env and build folders stay out of commits.	Memulainya juga menulis .gitignore dasar, jadi .env dan folder build tetap di luar commit.
+Install failed	Pemasangan gagal
+Catalog	Katalog
+Local catalog servers install on this phone, so they are hidden while a remote device is active. Remote ones still work.	Server katalog lokal terpasang di HP ini, jadi disembunyikan saat perangkat remote aktif. Yang remote tetap jalan.
+It is stored only in this phone's config, and a backup without keys leaves it out.	Itu hanya tersimpan di config HP ini, dan backup tanpa kunci meninggalkannya.
+Remove this connector?	Hapus connector ini?
+Its entry and any token in it leave the config. The agent loses its tools at once.	Entrinya dan token apa pun di dalamnya keluar dari config. Agen langsung kehilangan tool-nya.
+Starting, try %d…	Memulai, percobaan %d…
+Searching…	Mencari…
+Message text can't be searched on a remote device, only titles are searched here.	Teks pesan tidak bisa dicari di perangkat remote, di sini hanya judul yang dicari.
+The chat database is not on this phone yet, so only titles are searched.	Database chat belum ada di HP ini, jadi hanya judul yang dicari.
+Searching message text failed, so only titles are shown.	Mencari teks pesan gagal, jadi hanya judul yang ditampilkan.
+Codex, Claude Code, Antigravity with your own accounts	Codex, Claude Code, Antigravity dengan akunmu sendiri
+Plain Java or a web wrapper, built on this phone	Java biasa atau pembungkus web, dibangun di HP ini
+Light mode	Mode ringan
+Turns off animation and effects for a slow phone. The server and agent stay the same	Mematikan animasi dan efek untuk HP lambat. Server dan agen tetap sama

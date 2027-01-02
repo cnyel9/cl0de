@@ -6,9 +6,11 @@ sealed interface RuntimeState {
     data class Installing(val step: String, val progress: Float?, val detail: String = "") : RuntimeState
     data class InstallFailed(val message: String) : RuntimeState
     data object Stopped : RuntimeState
-    data object Starting : RuntimeState
+    /** [attempt] counts starts since it last answered; [lastError] is the plain reason the try before this one ended. */
+    data class Starting(val attempt: Int = 1, val sinceMs: Long = System.currentTimeMillis(), val lastError: String? = null) : RuntimeState
     data class Running(val version: String) : RuntimeState
-    data class Crashed(val message: String) : RuntimeState
+    /** [gaveUp]: the automatic repairs ran out and restarting stopped; a tap starts it again by hand. */
+    data class Crashed(val message: String, val attempt: Int = 0, val gaveUp: Boolean = false) : RuntimeState
 }
 
 /** The offline-model server (llama-server in the same proot), supervised separately from OpenCode. */

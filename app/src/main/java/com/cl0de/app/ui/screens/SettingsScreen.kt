@@ -161,6 +161,8 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
                 SettingsRow("Permissions", subtitle = mapOf("ask" to "Ask", "edits" to "Auto-edit", "auto" to "Auto")[prefs.permissionMode], icon = Ic.Shield, onClick = { nav.push(Route.PermissionsCfg) })
                 SettingsRow("Phone tools", subtitle = if (prefs.phoneTools) "OpenCode can act on this phone" else "Off", icon = Ic.Phone, onClick = { nav.push(Route.PhoneTools) })
                 SettingsRow("Connectors", subtitle = "MCP servers", icon = Ic.Puzzle, onClick = { nav.push(Route.Connectors) })
+                SettingsRow("Other agents", subtitle = "Codex, Claude Code, Antigravity with your own accounts", icon = Ic.Bot, onClick = { nav.push(Route.AgentClis) })
+                SettingsRow("Build Android apps", subtitle = "Plain Java or a web wrapper, built on this phone", icon = Ic.Phone, onClick = { nav.push(Route.AndroidBuild) })
                 SettingsRow("OpenCode", subtitle = serverText, icon = Ic.Terminal, onClick = { nav.push(Route.OcSettings) })
                 if (Graph.paths.localSupported && !Graph.devices.isRemote) SettingsRow("Storage", subtitle = "What takes space, and clearing it", icon = Ic.Drive, onClick = { nav.push(Route.Storage) })
                 // the Enter key opens in its own small window: three choices, the current one ticked
@@ -193,6 +195,7 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
                 }
                 SettingsRow("Notifications", subtitle = if (prefs.liveNotify) "With progress on the lock screen" else "Progress off, Allow and Deny still arrive", icon = Ic.Bell, onClick = { dialog = "notify" })
                 SettingsRow("Vibration", subtitle = "Taps, sending, the mascot", icon = Ic.Phone, trailing = { var vib by remember { mutableStateOf(prefs.haptics) }; OcSwitch(vib) { vib = it; prefs.haptics = it } })
+                SettingsRow("Light mode", subtitle = "Turns off animation and effects for a slow phone. The server and agent stay the same", icon = Ic.Zap, trailing = { OcSwitch(prefs.lightMode) { prefs.lightMode = it } })
                 SettingsRow("Voice", subtitle = com.cl0de.app.data.Speech.label(), icon = Ic.Waveform, onClick = { dialog = "ttsVoice" })
             }
             com.cl0de.app.ui.components.SectionLabel("Appearance")
@@ -491,6 +494,7 @@ fun AppearanceScreen(nav: Nav) {
         TopBar("Appearance", left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
         Column(Modifier.weight(1f).verticalScroll(com.cl0de.app.ui.components.rememberKeptScroll("AppearanceScreen")).navigationBarsPadding().padding(bottom = 32.dp)) {
             SettingsGroup {
+                SettingsRow("Light mode", subtitle = "Turns off animation and effects for a slow phone. The server and agent stay the same", icon = Ic.Zap, trailing = { OcSwitch(prefs.lightMode) { prefs.lightMode = it } })
                 ColorModeCards()
                 SettingsRow("Interface", subtitle = com.cl0de.app.ui.theme.Looks.of(prefs.edition).title, icon = Ic.Palette, onClick = { nav.push(Route.Edition) })
                 if (prefs.colorMode != "light") SettingsRow("AMOLED black", subtitle = "Pure black in the dark theme", icon = Ic.Moon, trailing = { OcSwitch(prefs.amoled) { prefs.amoled = it } })

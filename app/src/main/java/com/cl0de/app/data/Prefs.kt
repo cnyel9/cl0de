@@ -176,6 +176,8 @@ class Prefs(ctx: Context) {
     var codeFont by str("code_font", "mono")          // mono | system
     var wrapLines by bool("wrap_lines", false)
     var haptics by bool("haptics", true)
+    /** Light mode: one switch that turns off animation and effects for a slow phone. The server and agent stay the same. */
+    var lightMode by bool("light_mode", false)
 
     // Mega search (beta), see MegaSearch
     var megaEnabled by bool("mega_enabled", false)     // shows it in the model menu

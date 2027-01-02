@@ -90,11 +90,17 @@ fun RecentsScreen(nav: Nav, onMenu: () -> Unit) {
     // search in chat text and memory, with a pause after typing so the database isn't hit on every letter
     var hits by remember { mutableStateOf<List<com.cl0de.app.data.Search.Hit>>(emptyList()) }
     var memHits by remember { mutableStateOf<List<com.cl0de.app.data.Search.MemoryHit>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var searchReason by remember { mutableStateOf<com.cl0de.app.data.Search.Reason?>(null) }
     LaunchedEffect(query) {
-        if (com.cl0de.app.data.Search.words(query).sumOf { it.length } < 2) { hits = emptyList(); memHits = emptyList(); return@LaunchedEffect }
-        kotlinx.coroutines.delay(300)
-        hits = com.cl0de.app.data.Search.chats(query.trim())
-        memHits = com.cl0de.app.data.Search.memory(query.trim())
+        if (com.cl0de.app.data.Search.words(query).sumOf { it.length } < 2) { hits = emptyList(); memHits = emptyList(); searching = false; searchReason = null; return@LaunchedEffect }
+        searching = true
+        try {
+            kotlinx.coroutines.delay(if (Graph.prefs.lightMode) 500 else 300)
+            val r = com.cl0de.app.data.Search.chats(query.trim(), limit = if (Graph.prefs.lightMode) 30 else 60)
+            hits = r.hits; searchReason = r.reason
+            memHits = com.cl0de.app.data.Search.memoryAsync(query.trim())
+        } finally { searching = false }
     }
 
     val needInput = (questions.map { it.sessionID } + perms.map { it.sessionID }).toSet()
@@ -161,7 +167,16 @@ fun RecentsScreen(nav: Nav, onMenu: () -> Unit) {
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = c.text, fontSize = 18.sp), cursorBrush = SolidColor(c.text), modifier = Modifier.fillMaxWidth().focusRequester(focus))
                 }
             }
-            if (list.isEmpty() && hits.isEmpty() && memHits.isEmpty() && projects.isEmpty()) EmptyState(Ic.Code, if (query.isNotBlank()) "Nothing found" else "Nothing here", if (query.isNotBlank()) "No chat, project or memory has these words." else if (sessions.isEmpty()) "Start a session and it will show up here." else "No sessions match this filter.", Modifier.padding(top = 60.dp), mood = if (query.isNotBlank()) com.cl0de.app.ui.components.MiniMood.Search else com.cl0de.app.ui.components.MiniMood.Idle)
+            if (searching && query.isNotBlank()) Row(Modifier.padding(horizontal = 24.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.cl0de.app.ui.components.Spinner(16.dp, stroke = 2.dp); Spacer(Modifier.width(10.dp)); Txt("Searching…", size = 14.sp, color = c.textDim)
+            }
+            when (searchReason) {
+                com.cl0de.app.data.Search.Reason.Remote -> Txt("Message text can't be searched on a remote device, only titles are searched here.", Modifier.padding(horizontal = 24.dp, vertical = 6.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+                com.cl0de.app.data.Search.Reason.NoDatabase -> Txt("The chat database is not on this phone yet, so only titles are searched.", Modifier.padding(horizontal = 24.dp, vertical = 6.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+                com.cl0de.app.data.Search.Reason.Failed -> Txt("Searching message text failed, so only titles are shown.", Modifier.padding(horizontal = 24.dp, vertical = 6.dp), size = 14.sp, color = c.warn, lineHeight = 20.sp)
+                else -> Unit
+            }
+            if (!searching && list.isEmpty() && hits.isEmpty() && memHits.isEmpty() && projects.isEmpty()) EmptyState(Ic.Code, if (query.isNotBlank()) "Nothing found" else "Nothing here", if (query.isNotBlank()) "No chat, project or memory has these words." else if (sessions.isEmpty()) "Start a session and it will show up here." else "No sessions match this filter.", Modifier.padding(top = 60.dp), mood = if (query.isNotBlank()) com.cl0de.app.ui.components.MiniMood.Search else com.cl0de.app.ui.components.MiniMood.Idle)
             LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 120.dp)) {
                 items(list, key = { it.id }) { s -> Box(Modifier.animateItem(fadeInSpec = tween(Mo.SMALL, easing = Mo.Out), placementSpec = tween(Mo.MEDIUM, easing = Mo.Out), fadeOutSpec = tween(Mo.TAP, easing = Mo.Out))) {
                     var actions by remember { mutableStateOf(false) }

@@ -262,7 +262,10 @@ fun AssistantBlock(m: ChatMessage, last: Boolean, onImage: (String) -> Unit, onL
                 Txt(if (r.ttftMs != null) "$tps tok/s, first token in ${com.cl0de.app.data.Speed.sec(r.ttftMs.toDouble())} s" else "$tps tok/s", Modifier.padding(start = 10.dp, bottom = 2.dp), size = 12.sp, color = c.textDim)
             }
             if (Graph.prefs.replyFiles) {
-                val files = remember(m.parts.size, info.time.completed) { changedFiles(m.parts) }
+                // the checkpoint line replaces the plain Files button when this task has one
+                val checkpointed = CheckpointBar(info.sessionID, m.id)
+                val changed = remember(m.parts.size, info.time.completed) { changedFiles(parts) }
+                val files = if (checkpointed) emptyList() else changed
                 // one page made: its card in the reply says it all, a button with the same file under it repeats it
                 val carded = files.size == 1 && files[0].endsWith(".html", true) && remember(files) { com.cl0de.app.ui.components.OutFiles.host(files[0])?.isFile == true }
                 if (files.isNotEmpty() && !carded) ReplyFilesButton(files, Graph.chats.session(info.sessionID)?.directory)

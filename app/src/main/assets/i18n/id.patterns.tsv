@@ -241,3 +241,14 @@ Download stopped\. (.+) MB is saved, continue to carry on from there\.	Unduhan b
 The download servers are having trouble\. (.+) MB is saved, continue again in a little while\.	Server unduhan sedang bermasalah. $1 MB sudah tersimpan, coba lanjutkan beberapa saat lagi.
 The connection dropped during the download\. (.+) MB is saved, continue to carry on from there, not from the start\.	Koneksi putus di tengah unduhan. $1 MB sudah tersimpan, lanjutkan untuk meneruskan dari situ, bukan dari awal.
 Go on with Deep (.+), chat only	Lanjut dengan Deep $1, chat saja
+This one needs (.+) first.	Yang ini butuh $1 dulu.
+Downloading (.+)…	Mengunduh $1…
+(.+) could not be downloaded. Nothing was added.	$1 tidak bisa diunduh. Tidak ada yang ditambahkan.
+(.+) was added but did not connect. Its switch in the list can try again.	$1 ditambahkan tetapi tidak terhubung. Saklarnya di daftar bisa mencoba lagi.
+(.+) was added, but the server has not confirmed the connection yet. Check its status in the list.	$1 ditambahkan, tetapi server belum mengonfirmasi koneksi. Cek statusnya di daftar.
+The local environment could not start on this phone: (.+). This is usually a limit of the phone or Android, not the connection. Tap for the log and the choices.	Lingkungan lokal tidak bisa mulai di HP ini: $1. Biasanya ini batas HP atau Android, bukan koneksi. Ketuk untuk log dan pilihannya.
+The local server could not start after (.+) tries \(last: code (.+)\)\. The automatic repairs are used up. This is usually a limit of the phone or Android, not the connection. Tap for the log, compatibility mode and trying again by hand.	Server lokal tidak bisa mulai sesudah $1 kali coba (terakhir: kode $2). Perbaikan otomatis sudah habis. Biasanya ini batas HP atau Android, bukan koneksi. Ketuk untuk log, mode kompatibilitas, dan coba lagi manual.
+Server stopped \(code (.+), try (.+)\)\. Restarting…	Server berhenti (kode $1, percobaan $2). Memulai ulang…
+(.+) is installed. Sign in next.	$1 terpasang. Masuk berikutnya.
+The kit did not install \(exit (.+)\)\. Check the connection and free space.	Kit tidak terpasang (exit $1). Cek koneksi dan ruang kosong.
+Built: (.+)	Terbangun: $1

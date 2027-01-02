@@ -83,28 +83,92 @@ fun ConnectorsScreen(nav: Nav) {
     val c = Oc.c
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<JsonObject?>(null) }
+    var installed by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     var add by remember { mutableStateOf(false) }
-    suspend fun load() { status = runCatching { Graph.api.mcpStatus() }.getOrDefault(JsonObject(emptyMap())) }
+    var installing by remember { mutableStateOf<String?>(null) }
+    var installLog by remember { mutableStateOf(emptyList<String>()) }
+    var installError by remember { mutableStateOf<String?>(null) }
+    var secretFor by remember { mutableStateOf<com.cl0de.app.data.McpCatalog.Entry?>(null) }
+    var secret by remember { mutableStateOf("") }
+    var removeAsk by remember { mutableStateOf<String?>(null) }
+    suspend fun load() {
+        status = runCatching { Graph.api.mcpStatus() }.getOrDefault(JsonObject(emptyMap()))
+        installed = com.cl0de.app.data.McpCatalog.installed()
+    }
     LaunchedEffect(Unit) { load() }
+    fun install(e: com.cl0de.app.data.McpCatalog.Entry, secretValue: String = "") {
+        installing = e.id; installLog = emptyList(); installError = null
+        Graph.scope.launch {
+            val err = runCatching {
+                com.cl0de.app.data.McpCatalog.install(e, secretValue) { line ->
+                    installLog = (installLog + line).takeLast(6)
+                }
+            }.getOrElse { it.message ?: "Install failed" }
+            installError = err
+            installing = null
+            load()
+        }
+    }
     Box(Modifier.fillMaxSize().screenBackdrop("MoreScreens1")) {
         Column(Modifier.fillMaxSize()) {
             TopBar("Connectors", left = { IconBtn(Ic.Back, { nav.pop() }) })
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 120.dp)) {
                 val s = status
                 if (s == null) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { Spinner(28.dp) }
-                else if (s.isEmpty()) com.cl0de.app.ui.components.EmptyState(Ic.Puzzle, "No connectors yet", "Connectors give the agent extra tools: databases, browsers, docs.", Modifier.padding(top = 40.dp))
-                else SettingsGroup {
-                    s.forEach { (name, v) ->
-                        val st = (v as? JsonObject)?.str("status") ?: "unknown"
-                        val on = st == "connected"
-                        SettingsRow(name, subtitle = (v as? JsonObject)?.str("error") ?: com.cl0de.app.data.I18n.t(st.replace('_', ' ')), icon = Ic.Puzzle, trailing = {
-                            OcSwitch(on) { want ->
-                                scope.launch { runCatching { if (want) Graph.api.mcpConnect(name) else Graph.api.mcpDisconnect(name) }; load() }
+                else {
+                    if (s.isNotEmpty()) {
+                        SectionLabel("Installed")
+                        SettingsGroup {
+                            s.forEach { (name, v) ->
+                                val st = (v as? JsonObject)?.str("status") ?: "unknown"
+                                val on = installed[name] ?: (st == "connected")
+                                SettingsRow(
+                                    name,
+                                    subtitle = (v as? JsonObject)?.str("error") ?: com.cl0de.app.data.I18n.t(st.replace('_', ' ')),
+                                    icon = Ic.Puzzle,
+                                    trailing = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            OcSwitch(on) { want ->
+                                                scope.launch { runCatching { com.cl0de.app.data.McpCatalog.setEnabled(name, want) }; load() }
+                                            }
+                                            if (name != com.cl0de.app.data.PhoneBridge.NAME)
+                                                IconBtn(Ic.Trash, { removeAsk = name }, tint = c.textDim, iconSize = 20.dp)
+                                        }
+                                    },
+                                )
                             }
-                        })
+                        }
+                    }
+                    SectionLabel("Catalog")
+                    if (Graph.devices.isRemote) Txt(
+                        "Local catalog servers install on this phone, so they are hidden while a remote device is active. Remote ones still work.",
+                        Modifier.padding(horizontal = 24.dp, vertical = 4.dp), size = 14.sp, color = c.textDim, lineHeight = 20.sp,
+                    )
+                    SettingsGroup {
+                        com.cl0de.app.data.McpCatalog.entries
+                            .filter { it.id !in installed }
+                            .filter { !Graph.devices.isRemote || it.needs == com.cl0de.app.data.McpCatalog.Needs.None }
+                            .forEach { e ->
+                                SettingsRow(
+                                    e.title,
+                                    subtitle = com.cl0de.app.data.I18n.t(e.desc) + " " + com.cl0de.app.data.I18n.t(e.size) + ".",
+                                    icon = Ic.Puzzle,
+                                    trailing = {
+                                        if (installing == e.id) Spinner(20.dp)
+                                        else SmallButton("Install", {
+                                            if (installing == null) {
+                                                if (e.secretLabel != null) { secretFor = e; secret = "" } else install(e)
+                                            }
+                                        }, filled = true)
+                                    },
+                                )
+                            }
+                    }
+                    if (installLog.isNotEmpty() || installError != null) Column(Modifier.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                        installLog.forEach { Txt(it, size = 12.sp, color = c.textDim, family = Oc.mono, maxLines = 1, raw = true) }
+                        installError?.let { Txt(it, Modifier.padding(top = 6.dp), size = 14.sp, color = c.warn, lineHeight = 20.sp) }
                     }
                 }
-                // bots in messengers live down here, out of the way
                 Spacer(Modifier.height(16.dp))
                 SettingsGroup {
                     SettingsRow("Integrations", subtitle = "Telegram, Discord and other bots", icon = Ic.Bot, chevron = true, onClick = { nav.push(com.cl0de.app.ui.Route.Integrations) })
@@ -114,31 +178,24 @@ fun ConnectorsScreen(nav: Nav) {
         Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) { Pill("Add connector", { add = true }, icon = Ic.Plus) }
     }
     if (add) AddConnectorDialog({ add = false; scope.launch { load() } })
-}
-
-@Composable
-private fun AddConnectorDialog(onDone: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf("") }
-    var kind by remember { mutableStateOf("remote") }
-    var target by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    OcDialog("Add connector", onDone, "Add", {
-        val cfg = if (kind == "remote") buildJsonObject { put("type", "remote"); put("url", target.trim()); put("enabled", true) }
-        else buildJsonObject {
-            put("type", "local"); put("enabled", true)
-            putJsonArray("command") { target.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { add(JsonPrimitive(it)) } }
+    secretFor?.let { e ->
+        OcDialog(e.title, { secretFor = null }, "Install", {
+            val v = secret; secretFor = null; secret = ""; install(e, v)
+        }) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Txt(e.desc, size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+                OcTextField(secret, { secret = it }, placeholder = e.secretLabel ?: "", mono = true, password = true)
+                Txt("It is stored only in this phone's config, and a backup without keys leaves it out.", size = 13.sp, color = c.textDim, lineHeight = 19.sp)
+            }
         }
-        scope.launch {
-            runCatching { Graph.api.patchConfig(buildJsonObject { put("mcp", buildJsonObject { put(name.trim(), cfg) }) }); Graph.api.mcpAdd(name.trim(), cfg) }
-                .onSuccess { onDone() }.onFailure { error = it.message }
-        }
-    }) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OcTextField(name, { name = it }, placeholder = "Name (e.g. github)")
-            Segmented(listOf("remote" to "Remote URL", "local" to "Local command"), kind, { kind = it })
-            OcTextField(target, { target = it }, placeholder = if (kind == "remote") "https://…/mcp" else "npx -y @modelcontextprotocol/server-everything", mono = true)
-            error?.let { Txt(it, size = 14.sp, color = Oc.c.danger) }
+    }
+    removeAsk?.let { name ->
+        OcDialog("Remove this connector?", { removeAsk = null }, "Remove", {
+            removeAsk = null
+            scope.launch { runCatching { com.cl0de.app.data.McpCatalog.remove(name) }; load() }
+        }, danger = true) {
+            Txt(name, size = 15.sp, raw = true)
+            Txt("Its entry and any token in it leave the config. The agent loses its tools at once.", Modifier.padding(top = 8.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp)
         }
     }
 }
@@ -170,7 +227,7 @@ fun ServerScreen(nav: Nav) {
             Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Oc.round(24.dp)).background(c.surface).padding(20.dp)) {
                 val (label, color) = when (val s = rt) {
                     is RuntimeState.Running -> "Running, OpenCode ${s.version}" to c.ok
-                    is RuntimeState.Starting -> "Starting…" to c.warn
+                    is RuntimeState.Starting -> (if (s.attempt > 1) com.cl0de.app.data.I18n.t("Starting, try %d…").replace("%d", s.attempt.toString()) else "Starting…") to c.warn
                     is RuntimeState.Crashed -> s.message to c.danger
                     else -> "Stopped" to c.textDim
                 }

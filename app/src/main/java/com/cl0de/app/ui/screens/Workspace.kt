@@ -363,6 +363,7 @@ fun FilesScreen(start: String, nav: Nav) {
     menuFor?.let { f ->
         OcDialog(f.name, { menuFor = null }, "Close", null, dismissText = "Close") {
             Column {
+                if (f.isFile) SettingsRow("Edit", icon = Ic.Edit, onClick = { menuFor = null; nav.push(Route.Editor(guest(f))) })
                 if (f.isFile) SettingsRow("Share", icon = Ic.Share, onClick = { menuFor = null; shareFiles(ctx, listOf(f)) })
                 SettingsRow("Select", icon = Ic.ListCheck, onClick = { menuFor = null; toggle(f) })
                 SettingsRow("Copy path", icon = Ic.Copy, onClick = {
@@ -412,6 +413,15 @@ private fun File.isRealDir() = isDirectory && !java.nio.file.Files.isSymbolicLin
  * must not kill the bash that is running. One session for now, no tabs. The view is only a window
  * onto it and is re-attached whenever the screen shows again.
  */
+/** A command to run in a fresh terminal session, set by the agent catalog's Sign in / Open buttons. */
+internal object TerminalLaunch { var pending: String? = null }
+
+/** Open the terminal on a fresh session that runs [command] (an agent sign-in or session). */
+internal fun openTerminalWith(nav: Nav, command: String) {
+    TerminalLaunch.pending = command
+    nav.push(Route.Terminal)
+}
+
 private object TerminalHolder {
     var session: com.termux.terminal.TerminalSession? = null
     var view: com.termux.view.TerminalView? = null
@@ -466,6 +476,17 @@ private object TerminalHolder {
 
     fun startAgain() { session = null; finished = false; ensure() }
 
+    /** A fresh bash for a catalog command: the old session ends, so the command never lands inside a running program. */
+    fun freshFor(command: String) {
+        session?.finishIfRunning()
+        session = null; finished = false
+        ensure()
+        Graph.scope.launch {
+            kotlinx.coroutines.delay(700)
+            send(command + "\n")
+        }
+    }
+
     fun close() {
         session?.finishIfRunning()
         Graph.runtime.terminalAlive = false
@@ -490,6 +511,9 @@ fun TerminalScreen(nav: Nav) {
         if (Graph.devices.isRemote || !Graph.paths.localSupported || !Graph.paths.rootfsReady) {
             Txt("The terminal works with the local server on this phone.", Modifier.padding(24.dp), size = 15.sp, color = c.textDim)
             return@Column
+        }
+        LaunchedEffect(Unit) {
+            TerminalLaunch.pending?.let { cmd -> TerminalLaunch.pending = null; TerminalHolder.freshFor(cmd) }
         }
         val rt by Graph.runtime.state.collectAsState()
         val serverText = when (val s = rt) {

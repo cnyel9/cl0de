@@ -361,6 +361,13 @@ object PhoneBridge {
                 Graph.chats.openRequest.value = "route:preview:$url"
                 "The preview is open in the app."
             },
+            Tool("preview_shot", "Preview screenshot", "Photograph a web page you built and get back the picture's path, the title, console errors and a piece of the page text. Give a local dev server URL (http://localhost:5173) or the absolute path of an .html file, then read the saved picture to see the page. Local pages only, never internet sites.",
+                schema(listOf("target"), "target" to ("string" to "Localhost URL or absolute path to an .html file"),
+                    "width" to ("integer" to "Picture width in px, 412 by default"),
+                    "height" to ("integer" to "Picture height in px, 915 by default"),
+                    "wait_ms" to ("integer" to "Extra wait after load for animations, 800 by default, 5000 at most"))) { a ->
+                PreviewShot.shoot(a.s("target") ?: error("target is required"), a.i("width"), a.i("height"), a.i("wait_ms"))
+            },
             Tool(Widgets.TOOL, Widgets.TITLE, "Make or update a widget for the phone's home screen: any idea, drawn by a web page you write. Read the home-widget skill first. Write the page to /root/widgets/<name>/index.html, then call this. The user gets it in the chat with a button that puts it on the home screen. To change a widget, edit its file and call this again with the same path: it changes on the home screen by itself. Find widgets from other chats with home_widgets.",
                 schema(listOf("path", "title"), "path" to ("string" to "Absolute path of the .html file"), "title" to ("string" to "Its name for the user, two or three words"),
                     "size" to ("string" to "small (2x2 cells), wide (4x2, the default) or large (4x4)"), "refresh_minutes" to ("integer" to "Draw it again this often, 15 at least; 0 (the default) when nothing on it changes by itself"),

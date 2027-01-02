@@ -46,7 +46,7 @@ class ProotCommand(private val paths: RuntimePaths, private val prefs: Prefs) {
             "USER" to "root",
             "LOGNAME" to "root",
             "SHELL" to "/bin/bash",
-            "PATH" to "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "PATH" to "/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "TERM" to "xterm-256color",
             "LANG" to "C.UTF-8",
             "TMPDIR" to "/tmp",

@@ -702,6 +702,10 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
             } else {
                 listOfNotNull(Persona.instruction().takeUnless { Instructions.replacesPersona() }, Instructions.block(), com.cl0de.app.runtime.Toolbox.instruction(), AppControl.INSTRUCTION.takeIf { PhoneBridge.appTools() }, team, anon, memory, mega?.system, space?.let(::workspaceInstruction), PLAN_INSTRUCTION, NARRATE_INSTRUCTION, SECTIONS_INSTRUCTION.takeIf { prefs.replyCards }, com.cl0de.app.ui.components.NextSteps.INSTRUCTION.takeIf { prefs.nextSteps && !internal }, ASK_INSTRUCTION, Plot.INSTRUCTION, com.cl0de.app.ui.components.Charts.INSTRUCTION).joinToString("\n\n").ifBlank { null }
             }
+            // a checkpoint of the project folder before the task, so its file changes can be put back
+            // without deleting the chat; light providers have no tools and plain chats have no project
+            if (!internal && !light && !isIncognito(sessionId) && dir != null && dir.trimEnd('/') != CHAT_DIR)
+                runCatching { Checkpoints.begin(sessionId, dir) }
             api.promptAsync(
                 sessionId, dir, parts, mega?.provider ?: providerSnap, mega?.model ?: modelSnap, prefs.agent, if (mega?.model != null) "" else variantSnap,
                 system,
@@ -932,6 +936,8 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
     private val stopping = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private fun finished(id: String) {
+        // the post-task snapshot, whatever else this ending means; stopped by hand still changed files
+        Graph.scope.launch { runCatching { Checkpoints.finish(id) } }
         if (!Graph.devices.isRemote) Graph.scope.launch { Widgets.catchUp() }
         if (stoppedByHand(id)) { stoppedAt.remove(id); return }
         // a failed reply also ends with "idle": don't let it turn the sad reaction into a happy one

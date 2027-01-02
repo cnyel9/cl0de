@@ -41,7 +41,7 @@ fun rememberMotionEnabled(): Boolean {
         runCatching { ctx.registerReceiver(r, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)) }
         onDispose { runCatching { ctx.unregisterReceiver(r) } }
     }
-    return scale > 0f && !saver
+    return scale > 0f && !saver && !(com.cl0de.app.Graph.isPrefsReady() && com.cl0de.app.Graph.prefs.lightMode)
 }
 
 /**
@@ -95,14 +95,16 @@ fun rememberResumed(): Boolean {
  * the system, Compose scales these to zero by itself.
  */
 object Mo {
+    /** Light mode collapses every shared duration to nothing: transitions, list items and sheets land at once. */
+    private val light get() = com.cl0de.app.Graph.isPrefsReady() && com.cl0de.app.Graph.prefs.lightMode
     /** A press, a hover, a switch knob, something leaving. */
-    const val TAP = 100
+    val TAP get() = if (light) 0 else 100
     /** Something small appears, changes or goes: a check, a chip, a menu, a line of text. */
-    const val SMALL = 140
+    val SMALL get() = if (light) 0 else 140
     /** A block opens or closes: a sheet, a dialog, the details of a row. */
-    const val MEDIUM = 200
+    val MEDIUM get() = if (light) 0 else 200
     /** A screen or a tab takes the place of another. */
-    const val SCREEN = 240
+    val SCREEN get() = if (light) 0 else 240
     val Out = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 }
 

@@ -233,3 +233,14 @@ Download stopped\. (.+) MB is saved, continue to carry on from there\.	Загр�
 The download servers are having trouble\. (.+) MB is saved, continue again in a little while\.	Серверы загрузки барахлят. Сохранено $1 МБ, продолжите чуть позже.
 The connection dropped during the download\. (.+) MB is saved, continue to carry on from there, not from the start\.	Соединение оборвалось во время загрузки. Сохранено $1 МБ, продолжите с этого места, а не сначала.
 Go on with Deep (.+), chat only	Продолжить с Deep $1, только чат
+This one needs (.+) first.	Сначала нужен $1.
+Downloading (.+)…	Скачивание $1…
+(.+) could not be downloaded. Nothing was added.	Не удалось скачать $1. Ничего не добавлено.
+(.+) was added but did not connect. Its switch in the list can try again.	$1 добавлен, но не подключился. Его переключатель в списке может попробовать снова.
+(.+) was added, but the server has not confirmed the connection yet. Check its status in the list.	$1 добавлен, но сервер ещё не подтвердил подключение. Проверьте статус в списке.
+The local environment could not start on this phone: (.+). This is usually a limit of the phone or Android, not the connection. Tap for the log and the choices.	Локальная среда не смогла запуститься на этом телефоне: $1. Обычно это ограничение телефона или Android, а не соединения. Нажмите, чтобы увидеть лог и варианты.
+The local server could not start after (.+) tries \(last: code (.+)\)\. The automatic repairs are used up. This is usually a limit of the phone or Android, not the connection. Tap for the log, compatibility mode and trying again by hand.	Локальный сервер не смог запуститься после $1 попыток (последняя: код $2). Автоматические исправления исчерпаны. Обычно это ограничение телефона или Android, а не соединения. Нажмите для лога, режима совместимости и ручной попытки.
+Server stopped \(code (.+), try (.+)\)\. Restarting…	Сервер остановился (код $1, попытка $2). Перезапуск…
+(.+) is installed. Sign in next.	$1 установлен. Далее войдите.
+The kit did not install \(exit (.+)\)\. Check the connection and free space.	Набор не установился (exit $1). Проверьте соединение и свободное место.
+Built: (.+)	Собрано: $1

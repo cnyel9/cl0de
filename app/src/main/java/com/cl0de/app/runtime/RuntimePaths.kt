@@ -26,4 +26,14 @@ class RuntimePaths(ctx: Context) {
 
     /** The user's own files are joined into Linux from outside: /sdcard there is not a folder of the rootfs. */
     fun host(guestPath: String): File = PhoneFiles.host(guestPath) ?: File(rootfs, guestPath.trimStart('/'))
+
+    /** The path inside Ubuntu for a file on the phone, or null when it lives outside both. */
+    fun guest(f: File): String? {
+        val p = f.absolutePath
+        val root = rootfs.absolutePath
+        if (p == root || p.startsWith("$root/")) return p.removePrefix(root).ifBlank { "/" }
+        @Suppress("DEPRECATION") val sd = android.os.Environment.getExternalStorageDirectory().absolutePath
+        if (p.startsWith("$sd/")) return "/sdcard" + p.removePrefix(sd)
+        return null
+    }
 }

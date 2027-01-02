@@ -2695,3 +2695,132 @@ Work goes on with the screen off	息屏也能继续工作
 Long tasks keep running while the phone is locked, and a notification tells you when they finish or need your yes	手机锁屏时长时间任务继续运行，完成或需要你确认时会发通知
 Smaller and in Indonesian	更小，默认印尼语
 The app starts in Indonesian, Deep is the first model on a fresh install, setup downloads resume after a dropped connection, and the APK shrank from 17.5 MB to about 7 MB	应用默认印尼语，全新安装时 Deep 是第一个模型，准备下载断线后可续传，APK 从 17.5 MB 缩小到约 7 MB
+The chats stayed busy, so nothing was written. Try again when the reply is done.	聊天一直忙碌，所以没有写入任何内容。等回复完成后重试。
+Nothing to download	无需下载
+GitHub token	GitHub 令牌
+Fetch a web page and hand it to the agent as readable text. Pages it fetches are untrusted input, like anything from the web.	抓取网页并以可读文本交给代理。抓取的页面是不可信输入，和网上任何内容一样。
+uv runtime, about 15 MB once, plus the Fetch package	uv 运行时，一次约 15 MB，外加 Fetch 包
+Node 24 runtime, about 45 MB once, plus the Memory package	Node 24 运行时，一次约 45 MB，外加 Memory 包
+Node 24 runtime, about 45 MB once, plus the package	Node 24 运行时，一次约 45 MB，外加该包
+did not answer	没有响应
+The local environment could not run on this phone. This is usually a limit of the phone or Android, not the connection. Try compatibility mode on the server page, or connect a computer instead. The exact output is in the log below.	本地环境无法在这部手机上运行。这通常是手机或 Android 的限制，不是网络问题。请在服务器页面试试兼容模式，或改连电脑。确切输出在下方日志中。
+The server has not started yet (try %d). Tap for its log and the choices.	服务器尚未启动（第 %d 次尝试）。点按查看日志和选项。
+Edit code and use Git	编辑代码并使用 Git
+Open a file from Files or a reply and edit it in Cl0de. Git shows each changed file with its diff, stage and commit only what you pick, pull, push and fetch, and secret files like .env are kept out of commits	从“文件”或回复中打开文件并在 Cl0de 中编辑。Git 显示每个已更改文件及其 diff，只 stage 和 commit 你选择的内容，支持 pull、push 和 fetch，.env 等秘密文件不会进入 commit
+Connectors in one tap	一键连接器
+Context7 and DeepWiki connect at once, GitHub read-only with your own token, and Fetch, Memory and Sequential Thinking install their runtime on the phone when you tap. The agent can also photograph a preview page and read its console errors	Context7 和 DeepWiki 立即连接，GitHub 使用你自己的令牌只读访问，Fetch、Memory 和 Sequential Thinking 在你点按时在手机上安装其运行时。代理还可以拍摄预览页面并读取其控制台错误
+Other agents, your accounts	其他代理，你的账号
+Codex, Claude Code and Antigravity install from their official sources and open in the terminal, where you sign in with your own account. DeepSeek models stay in the model menu, no heavy harness on the phone	Codex、Claude Code 和 Antigravity 从官方来源安装并在终端打开，你在那里用自己的账号登录。DeepSeek 模型留在模型菜单中，手机上不装沉重的 harness
+Build Android apps here	在这里构建 Android 应用
+Install the build kit once, then build a plain Java app or wrap a web page into an APK and install it from Cl0de. No Gradle, Kotlin or Compose on the phone, and the page says so plainly	安装一次构建工具包，然后构建普通 Java 应用，或把网页打包成 APK 并从 Cl0de 安装。手机上没有 Gradle、Kotlin 或 Compose，页面会直说
+Take back a task	撤回一项任务
+Under a reply that changed files, one quiet line says how many. Look at the diff, or put the files back as they were before the task, and bring the changes forward again. The chat itself stays	在更改了文件的回复下方，一行安静的文字说明数量。查看 diff，或把文件恢复到任务前的样子，再重新应用更改。聊天本身保持不变
+Light mode and honest fixes	轻量模式与诚实修复
+One switch in Settings turns off animation and effects for a slow phone. Chat search says when it is searching and when it can only search titles, and a server that cannot start now says how many tries it made and why	设置中的一个开关可为慢手机关闭动画和效果。聊天搜索会说明何时正在搜索、何时只能搜索标题，无法启动的服务器现在会说明尝试了多少次以及原因
+Other agents	其他代理
+These install in the local environment on this phone, which is not active right now.	这些安装在这部手机的本地环境中，而它现在未激活。
+Installed	已安装
+Not installed	未安装
+DeepSeek Harness is not installed here on purpose: it needs Node 22 or newer, takes about 0.74 to 1.3 GB, works with an API key rather than a subscription, and its own makers warn it is a developer preview that has not had a security audit. On this phone that is a heavy, risky install.	DeepSeek Harness 在这里是故意不安装的：它需要 Node 22 或更新版本，占用约 0.74 到 1.3 GB，使用 API 密钥而不是订阅，其制作者也警告这是未经安全审计的开发者预览版。在这部手机上安装既沉重又有风险。
+DeepSeek models themselves work fine here: pick one in the model menu through the providers you already have.	DeepSeek 模型本身在这里运行良好：通过你已有的提供商在模型菜单中选择一个。
+My App	我的应用
+Build Android apps	构建 Android 应用
+Building happens in the local environment on this phone, which is not active right now.	构建发生在这部手机的本地环境中，而它现在未激活。
+Build kit	构建工具包
+Kit installed	工具包已安装
+Kit not installed	工具包未安装
+Java 17, aapt2, zipalign, apksigner, R8 and the Android 34 API, about 400 MB once	Java 17、aapt2、zipalign、apksigner、R8 和 Android 34 API，一次约 400 MB
+Install kit	安装工具包
+The build kit is ready.	构建工具包已就绪。
+Java project	Java 项目
+Web wrapper	网页封装
+Folder with index.html	包含 index.html 的文件夹
+App name	应用名称
+Package	包名
+Project folder to create	要创建的项目文件夹
+Project folder (AndroidManifest.xml and src/)	项目文件夹（AndroidManifest.xml 和 src/）
+Building…	正在构建…
+Build APK	构建 APK
+Install the kit first, then build.	先安装工具包，再构建。
+Install APK	安装 APK
+Android would not open the installer for this APK.	Android 无法打开此 APK 的安装程序。
+Apps are signed with one key kept in the kit folder. Back that key up: without it, a later build cannot update an installed app.	应用使用保存在工具包文件夹中的一把密钥签名。请备份该密钥：没有它，后续构建无法更新已安装的应用。
+About 160 MB download, 430 to 450 MB installed	下载约 160 MB，安装后 430 到 450 MB
+Needs a ChatGPT Plus, Pro, Team, Edu or Enterprise plan, or a paid API key. Sign-in uses a device code, which works well on a phone.	需要 ChatGPT Plus、Pro、Team、Edu 或 Enterprise 套餐，或付费 API 密钥。登录使用设备代码，在手机上很方便。
+Its Linux sandbox cannot run inside this phone's environment, so sessions open with the sandbox off and approvals on: every risky step asks you first, and the environment itself is not a security wall.	它的 Linux 沙盒无法在此手机环境中运行，因此会话以沙盒关闭、审批开启的方式打开：每个有风险的步骤都会先询问，而环境本身不是安全墙。
+About 350 to 400 MB installed, and it updates itself	安装后约 350 到 400 MB，并且会自动更新
+Needs a Claude Pro, Max, Team or Enterprise plan, or a Console API account. The free Claude plan does not include it. Sign-in opens a browser page and you paste the code back into the terminal.	需要 Claude Pro、Max、Team 或 Enterprise 套餐，或 Console API 账户。Claude 免费套餐不包含它。登录会打开浏览器页面，你把代码粘贴回终端。
+About 250 to 360 MB installed, plus its cache	安装后约 250 到 360 MB，外加缓存
+It normally keeps its sign-in in a system keyring, which this environment does not have, so staying signed in is not guaranteed yet.	它通常把登录保存在系统密钥环中，而此环境没有密钥环，因此保持登录尚无保证。
+The files go back to how the task left them. The chat stays as it is.	文件恢复到任务结束时的样子。聊天保持不变。
+Only these files go back to how they were before the task. The chat stays as it is, and you can bring the changes forward again.	只有这些文件恢复到任务前的样子。聊天保持不变，你可以再次应用更改。
+A file over 10 MB was left out of the snapshot, so it does not move.	一个超过 10 MB 的文件未包含在快照中，因此不会变动。
+Another chat was working in the same folder, so this may include its changes too.	另一个聊天在同一文件夹中工作，因此这可能也包含它的更改。
+Changed outside the project folder, so not put back: %s	在项目文件夹外更改，因此不恢复：%s
+Secret-looking files like .env are never snapshotted, so they never move either.	像 .env 这样的秘密文件从不进入快照，因此也从不变动。
+Some files changed since	有些文件后来被改过
+Overwrite them	覆盖它们
+Keep mine	保留我的
+These no longer match what the task left, probably because you edited them yourself. Nothing was overwritten. Overwriting throws those later edits away.	这些文件已与任务留下的样子不同，可能是你自己编辑过。没有任何内容被覆盖。覆盖会丢弃那些后来的编辑。
+Files changed	已更改的文件
+No diff to show. The file may be binary.	没有可显示的 diff。文件可能是二进制的。
+Changes put back	更改已恢复
+%d files changed	%d 个文件已更改
+Bring forward	再次应用
+Put back	恢复
+Bring these changes forward?	再次应用这些更改？
+Put these files back?	恢复这些文件？
+Could not save: the file could not be replaced.	无法保存：文件无法被替换。
+This file can't be edited.	此文件无法编辑。
+Could not save.	无法保存。
+Editor	编辑器
+Redo	重做
+Find	查找
+Find in file	在文件中查找
+Not found in this file	在此文件中未找到
+This file changed on disk	此文件在磁盘上已更改
+Overwrite	覆盖
+Reload the file	重新加载文件
+Leave without saving?	不保存就离开？
+Leave	离开
+Stay	留下
+Your edits to this file are not saved yet.	你对该文件的编辑尚未保存。
+This file is not here anymore.	此文件已不在这里。
+This is a link to another file. Open the real file to edit it.	这是指向另一个文件的链接。打开真实文件进行编辑。
+This file is bigger than 512 KB, so it opens read-only in the viewer instead of the editor.	此文件大于 512 KB，因此在查看器中只读打开，而不是编辑器。
+This does not look like a text file.	这看起来不像文本文件。
+This file is not UTF-8 text, so the editor will not touch it.	此文件不是 UTF-8 文本，因此编辑器不会动它。
+No remote yet, so push and pull have nowhere to go. The agent can add one, or GitHub sign-in can create the repository.	尚无远程仓库，因此 push 和 pull 无处可去。代理可以添加一个，或通过 GitHub 登录创建仓库。
+Git does not know who is committing yet. Set a name and email once:	Git 还不知道是谁在 commit。设置一次姓名和邮箱：
+Save identity	保存身份
+Discard	丢弃
+Commit %d staged	Commit %d 个已暂存
+Commit all except secrets	Commit 除秘密外的全部
+Fetching…	正在获取…
+Show unstaged	显示未暂存
+Show staged	显示已暂存
+Ignore this file	忽略此文件
+Could not write .gitignore	无法写入 .gitignore
+No diff to show. The file may be binary, or already the same as the last commit.	没有可显示的 diff。文件可能是二进制的，或已与上次 commit 相同。
+Discard changes to this file?	丢弃对此文件的更改？
+The file itself is deleted. This cannot be undone.	文件本身会被删除。此操作无法撤销。
+Staged and unstaged changes go back to the last commit. This cannot be undone.	已暂存和未暂存的更改恢复到上次 commit。此操作无法撤销。
+Commit secret-looking files?	Commit 疑似秘密文件？
+Commit them	Commit 它们
+Anyone who gets this repository gets these files. Only commit them if that is really what you want.	任何获得此仓库的人都会得到这些文件。只有确信这是你想要的才 commit。
+Starting one also writes a basic .gitignore, so .env and build folders stay out of commits.	开始时还会写入一个基础 .gitignore，这样 .env 和构建文件夹不会进入 commit。
+Install failed	安装失败
+Catalog	目录
+Local catalog servers install on this phone, so they are hidden while a remote device is active. Remote ones still work.	本地目录服务器安装在这部手机上，因此远程设备激活时隐藏。远程的仍然可用。
+It is stored only in this phone's config, and a backup without keys leaves it out.	它只保存在这部手机的配置中，不含密钥的备份会将其排除。
+Remove this connector?	删除此连接器？
+Its entry and any token in it leave the config. The agent loses its tools at once.	它的条目及其中任何令牌都会离开配置。代理立即失去其工具。
+Starting, try %d…	正在启动，第 %d 次尝试…
+Searching…	正在搜索…
+Message text can't be searched on a remote device, only titles are searched here.	远程设备上无法搜索消息文本，这里只搜索标题。
+The chat database is not on this phone yet, so only titles are searched.	聊天数据库尚不在这部手机上，因此只搜索标题。
+Searching message text failed, so only titles are shown.	搜索消息文本失败，因此只显示标题。
+Codex, Claude Code, Antigravity with your own accounts	Codex、Claude Code、Antigravity，使用你自己的账号
+Plain Java or a web wrapper, built on this phone	普通 Java 或网页封装，在这部手机上构建
+Light mode	轻量模式
+Turns off animation and effects for a slow phone. The server and agent stay the same	为慢手机关闭动画和效果。服务器和代理保持不变

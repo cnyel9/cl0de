@@ -3,6 +3,8 @@ package com.cl0de.app.data
 import android.database.sqlite.SQLiteDatabase
 import com.cl0de.app.Graph
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -18,6 +20,10 @@ object Search {
     class Hit(val sessionId: String, val messageId: String, val title: String, val snippet: String, val user: Boolean, val time: Long, val more: Int = 0)
     class MemoryHit(val shelf: String, val line: String)
 
+    /** Why message text could not be searched, so "nothing found" never covers "not searched". */
+    enum class Reason { Ok, Remote, NoDatabase, Failed, TooShort }
+    class Result(val hits: List<Hit>, val reason: Reason)
+
     private const val DB = "/root/.local/share/opencode/opencode.db"
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -32,16 +38,18 @@ object Search {
 
     fun matches(text: String, w: List<String>): Boolean = w.isNotEmpty() && fold(text).let { f -> w.all { it in f } }
 
-    suspend fun chats(q: String, limit: Int = 60): List<Hit> = withContext(Dispatchers.IO) {
+    suspend fun chats(q: String, limit: Int = 60): Result = withContext(Dispatchers.IO) {
         val w = words(q)
-        if (w.isEmpty() || w.sumOf { it.length } < 2 || Graph.devices.isRemote) return@withContext emptyList()
+        if (w.isEmpty() || w.sumOf { it.length } < 2) return@withContext Result(emptyList(), Reason.TooShort)
+        if (Graph.devices.isRemote) return@withContext Result(emptyList(), Reason.Remote)
         val f = Graph.paths.host(DB)
-        if (!f.exists()) return@withContext emptyList()
-        runCatching {
-            SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-                // SQLite narrows it down by the longest word, the whole history and not just the latest parts;
-                // its LIKE ignores case only for Latin letters, so "привет" is also asked as "Привет" and "ПРИВЕТ".
-                // The words themselves are matched here, folded, every one of them, in the message's own text.
+        if (!f.exists()) return@withContext Result(emptyList(), Reason.NoDatabase)
+        try {
+            val hits = SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                // SQLite narrows it down by the longest word; its LIKE ignores case only for Latin
+                // letters, so the word is also asked capitalised. Every word is then matched here,
+                // folded, in the message's own text. The scan stops as soon as enough chats are
+                // found, and a cancelled search (the next keystroke) really stops the loop.
                 val key = w.maxBy { it.length }
                 val forms = listOf(key, key.replaceFirstChar { it.uppercaseChar() }, key.uppercase()).distinct()
                     .flatMap { listOf(it, it.replace('е', 'ё').replace('Е', 'Ё')) }.distinct()
@@ -50,29 +58,38 @@ object Search {
                     """SELECT p.session_id, s.title, p.data, m.data, p.time_created, p.message_id FROM part p
                        JOIN session s ON s.id = p.session_id JOIN message m ON m.id = p.message_id
                        WHERE s.parent_id IS NULL AND p.data LIKE '%"type":"text"%' AND ($like)
-                       ORDER BY p.time_created DESC LIMIT 5000""",
+                       ORDER BY p.time_created DESC LIMIT 1500""",
                     forms.map { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" }.toTypedArray(),
                 ).use { cur ->
                     val found = LinkedHashMap<String, Hit>()
                     val count = HashMap<String, Int>()
+                    var rows = 0
                     while (cur.moveToNext()) {
+                        if (++rows % 100 == 0) currentCoroutineContext().ensureActive()
                         val sid = cur.getString(0)
                         val text = runCatching { (json.parseToJsonElement(cur.getString(2)) as JsonObject)["text"]?.jsonPrimitive?.content }.getOrNull() ?: continue
                         val folded = fold(text)
                         if (!w.all { it in folded }) continue
                         count[sid] = (count[sid] ?: 0) + 1
                         if (sid in found) continue
-                        if (found.size >= limit) continue
+                        if (found.size >= limit) break
                         val role = runCatching { (json.parseToJsonElement(cur.getString(3)) as JsonObject)["role"]?.jsonPrimitive?.content }.getOrNull()
-                        // the snippet starts near where the words sit closest together
                         val at = w.mapNotNull { folded.indexOf(it).takeIf { i -> i >= 0 } }.min()
                         found[sid] = Hit(sid, cur.getString(5), cur.getString(1), snippet(text, at, key.length), role == "user", cur.getLong(4))
                     }
                     found.values.map { Hit(it.sessionId, it.messageId, it.title, it.snippet, it.user, it.time, (count[it.sessionId] ?: 1) - 1) }
                 }
             }
-        }.getOrDefault(emptyList())
+            Result(hits, Reason.Ok)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result(emptyList(), Reason.Failed)
+        }
     }
+
+    /** Memory search off the UI thread, like the chat search. */
+    suspend fun memoryAsync(q: String): List<MemoryHit> = withContext(Dispatchers.IO) { memory(q) }
 
     fun memory(q: String): List<MemoryHit> {
         val w = words(q)

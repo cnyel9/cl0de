@@ -56,6 +56,9 @@ object Updater {
 
     val current: String get() = BuildConfig.VERSION_NAME
 
+    /** A release label from its tag, never from the free-text release name: "Cl0de 0.1.1" is a name, not a version. */
+    fun versionLabel(tag: String): String = "v" + tag.trim().removePrefix("v").removePrefix("V")
+
     /** Auto check on launch and on every return to the app: at most once an hour and only if it's on. */
     fun autoCheck() {
         val p = Graph.prefs

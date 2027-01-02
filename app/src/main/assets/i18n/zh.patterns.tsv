@@ -235,3 +235,14 @@ Download stopped\. (.+) MB is saved, continue to carry on from there\.	下载已
 The download servers are having trouble\. (.+) MB is saved, continue again in a little while\.	下载服务器有问题。已保存 $1 MB，稍后再继续。
 The connection dropped during the download\. (.+) MB is saved, continue to carry on from there, not from the start\.	下载中途连接断开。已保存 $1 MB，继续即可从那里接着下，不必从头。
 Go on with Deep (.+), chat only	用 Deep $1 继续，仅聊天
+This one needs (.+) first.	这个需要先填写 $1。
+Downloading (.+)…	正在下载 $1…
+(.+) could not be downloaded. Nothing was added.	$1 下载失败，未添加任何内容。
+(.+) was added but did not connect. Its switch in the list can try again.	$1 已添加但未连接。可以用列表中的开关重试。
+(.+) was added, but the server has not confirmed the connection yet. Check its status in the list.	$1 已添加，但服务器尚未确认连接。请在列表中查看状态。
+The local environment could not start on this phone: (.+). This is usually a limit of the phone or Android, not the connection. Tap for the log and the choices.	本地环境无法在这部手机上启动：$1。这通常是手机或 Android 的限制，不是网络问题。点按查看日志和选项。
+The local server could not start after (.+) tries \(last: code (.+)\)\. The automatic repairs are used up. This is usually a limit of the phone or Android, not the connection. Tap for the log, compatibility mode and trying again by hand.	本地服务器尝试 $1 次后仍无法启动（最后一次：代码 $2）。自动修复已用完。这通常是手机或 Android 的限制，不是网络问题。点按查看日志、兼容模式和手动重试。
+Server stopped \(code (.+), try (.+)\)\. Restarting…	服务器已停止（代码 $1，第 $2 次尝试）。正在重启…
+(.+) is installed. Sign in next.	$1 已安装。接下来登录。
+The kit did not install \(exit (.+)\)\. Check the connection and free space.	工具包安装失败（exit $1）。请检查网络和可用空间。
+Built: (.+)	已构建：$1

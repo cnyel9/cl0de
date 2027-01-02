@@ -128,7 +128,7 @@ class RuntimeController(
             if (cure == Medic.Cure.None) return@withLock false
             tell(cure)
             planned = true
-            state.value = RuntimeState.Starting
+            state.value = RuntimeState.Starting()
             kill(p)
             healedAt = System.currentTimeMillis()
             kotlinx.coroutines.withTimeoutOrNull(120_000) { state.first { it is RuntimeState.Running } } != null
@@ -165,6 +165,8 @@ class RuntimeController(
             m.contains("Checksum mismatch") -> "The downloaded file was damaged and has been thrown away for safety. Tap Try again to download it from the start."
             m.contains("No space", true) -> "There is not enough storage space for setup. Free some space and try again, the saved download is not lost."
             Regex("HTTP 5\\d\\d").containsMatchIn(m) -> "The download servers are having trouble. $mb MB is saved, continue again in a little while."
+            m.contains("proot", true) || m.contains("smoke", true) || m.contains("did not answer", true) ->
+                "The local environment could not run on this phone. This is usually a limit of the phone or Android, not the connection. Try compatibility mode on the server page, or connect a computer instead. The exact output is in the log below."
             e is java.io.IOException -> "The connection dropped during the download. $mb MB is saved, continue to carry on from there, not from the start."
             else -> m.ifBlank { e.javaClass.simpleName }
         }
@@ -322,9 +324,12 @@ class RuntimeController(
         Dns.watch(app, paths)
         var failures = 0
         var neverUp = 0
+        var attempt = 0
+        var lastError: String? = null
         var windowStart = System.currentTimeMillis()
         while (isActive && !stopRequested) {
-            state.value = RuntimeState.Starting
+            attempt++
+            state.value = RuntimeState.Starting(attempt, System.currentTimeMillis(), lastError)
             runCatching { killStray() }
             freePort()
             paths.host(CHAT_DIR).mkdirs()
@@ -356,7 +361,7 @@ class RuntimeController(
             val pb = ProcessBuilder(cmd).redirectErrorStream(true)
             pb.environment().putAll(proot.env())
             val p = try { pb.start() } catch (e: Exception) {
-                state.value = RuntimeState.Crashed("Could not start proot: ${e.message}")
+                state.value = RuntimeState.Crashed("The local environment could not start on this phone: ${e.message}. This is usually a limit of the phone or Android, not the connection. Tap for the log and the choices.", attempt, gaveUp = true)
                 return@withContext
             }
             process = p
@@ -388,7 +393,7 @@ class RuntimeController(
                 if (version != null) {
                     cameUp = true
                     came(version)
-                    failures = 0
+                    failures = 0; attempt = 0; lastError = null
                 }
                 // Watchdog: the process is alive but not answering (hung), so restart it instead of waiting forever.
                 val dog = launch {
@@ -401,7 +406,7 @@ class RuntimeController(
                         val v = runCatching { kotlinx.coroutines.withTimeout(12_000) { api.healthVersionOrThrow(patient = true) } }
                         val ok = v.isSuccess
                         // it came up after the start wait ran out: the app said "Starting…" forever over a working server (#35)
-                        v.getOrNull()?.let { ver -> cameUp = true; if (state.value !is RuntimeState.Running) { came(ver); failures = 0 } }
+                        v.getOrNull()?.let { ver -> cameUp = true; if (state.value !is RuntimeState.Running) { came(ver); failures = 0; attempt = 0; lastError = null } }
                         // not answering but computing: it is chewing on something big (compacting a long chat, a huge file),
                         // and a restart would throw that away and start it over. Ten minutes of that is a hang after all
                         val working = !ok && cpuTicks() - cpu > 100
@@ -465,12 +470,21 @@ class RuntimeController(
                 val ok = runGuest(listOf(OC_BIN, "--version"), timeoutSec = 120) { out.appendLine(it) } == 0 && Regex("\\d+\\.\\d+\\.\\d+").containsMatchIn(out)
                 if (!ok) { logLine("OpenCode itself is damaged, downloading it again"); installOpencode(OC_VERSION, OC_URL_OR(OC_VERSION), OC_SHA) } // i18n-ignore
             }.onFailure { logLine("Medic: ${it.message}") } // i18n-ignore
-            if (neverUp >= 6) neverUp = 0
-            state.value = RuntimeState.Crashed("Server stopped (code $code). Restarting…")
-            // don't give up: restart with a growing pause (up to 30 s) until the user stops the server
+            lastError = "the server stopped with code $code before it answered" // i18n-ignore
+            if (neverUp >= 6 || attempt >= 12) {
+                // every automatic repair has had its turn (cache, compatibility mode, the program itself):
+                // restarting forever only burns battery behind a spinner, so stop and say so plainly
+                state.value = RuntimeState.Crashed(
+                    "The local server could not start after $attempt tries (last: code $code). The automatic repairs are used up. This is usually a limit of the phone or Android, not the connection. Tap for the log, compatibility mode and trying again by hand.",
+                    attempt, gaveUp = true,
+                )
+                break
+            }
+            state.value = RuntimeState.Crashed("Server stopped (code $code, try $attempt). Restarting…", attempt)
             delay((1500L * failures).coerceAtMost(30_000))
         }
-        state.value = RuntimeState.Stopped
+        // a gave-up crash stays on screen with its reason; only a plain stop reads as stopped
+        if ((state.value as? RuntimeState.Crashed)?.gaveUp != true) state.value = RuntimeState.Stopped
     }
 
     /**

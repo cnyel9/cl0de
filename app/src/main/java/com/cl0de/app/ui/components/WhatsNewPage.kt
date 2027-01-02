@@ -50,6 +50,14 @@ class Feature(val icon: ImageVector, val title: String, val text: String)
 object WhatsNewFeatures {
     val byVersion: Map<String, List<Feature>> by lazy {
         mapOf(
+            "0.1.2 test" to listOf(
+                Feature(Ic.Edit, "Edit code and use Git", "Open a file from Files or a reply and edit it in Cl0de. Git shows each changed file with its diff, stage and commit only what you pick, pull, push and fetch, and secret files like .env are kept out of commits"),
+                Feature(Ic.Puzzle, "Connectors in one tap", "Context7 and DeepWiki connect at once, GitHub read-only with your own token, and Fetch, Memory and Sequential Thinking install their runtime on the phone when you tap. The agent can also photograph a preview page and read its console errors"),
+                Feature(Ic.Bot, "Other agents, your accounts", "Codex, Claude Code and Antigravity install from their official sources and open in the terminal, where you sign in with your own account. DeepSeek models stay in the model menu, no heavy harness on the phone"),
+                Feature(Ic.Phone, "Build Android apps here", "Install the build kit once, then build a plain Java app or wrap a web page into an APK and install it from Cl0de. No Gradle, Kotlin or Compose on the phone, and the page says so plainly"),
+                Feature(Ic.Undo, "Take back a task", "Under a reply that changed files, one quiet line says how many. Look at the diff, or put the files back as they were before the task, and bring the changes forward again. The chat itself stays"),
+                Feature(Ic.Zap, "Light mode and honest fixes", "One switch in Settings turns off animation and effects for a slow phone. Chat search says when it is searching and when it can only search titles, and a server that cannot start now says how many tries it made and why"),
+            ),
             "0.1.1" to listOf(
                 Feature(Ic.Mic, "Speak, and it writes", "Offline dictation with TinyASR: words appear as you say them, no internet needed. The first tap downloads the Indonesian pack, 29.9 MB, and a dictionary keeps names written your way"),
                 Feature(Ic.Terminal, "A real terminal", "In the side menu: a full terminal in the phone's Ubuntu, with ESC, CTRL and ALT keys, and buttons to start, restart or stop the OpenCode server"),

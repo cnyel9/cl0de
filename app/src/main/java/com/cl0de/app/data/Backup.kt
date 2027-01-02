@@ -44,7 +44,7 @@ object Backup {
     private const val STAGE = "/tmp/cl0de-restore-stage"
     private const val FORMAT = 1
     /** Heavy and recoverable things are left out: caches, undo snapshots, offline models, the Deep runtime. */
-    private val EXCLUDE = listOf("root/.cache", "root/.npm", "root/.bun/install/cache", "root/.gradle", "root/.m2", "root/.cargo/registry", "root/.local/share/opencode/log", "root/.local/share/opencode/bin", "root/.local/share/opencode/snapshot", "root/outbox/opencode-backup-*", "*/node_modules", "opt/deep", "root/models")
+    private val EXCLUDE = listOf("root/.cache", "root/.npm", "root/.bun/install/cache", "root/.gradle", "root/.m2", "root/.cargo/registry", "root/.local/share/opencode/log", "root/.local/share/opencode/bin", "root/.local/share/opencode/snapshot", "root/outbox/opencode-backup-*", "*/node_modules", "opt/deep", "root/models", "root/.cl0de/checkpoints")
     /** Left out of a backup without keys, on top of the keys stripped from the config and settings. */
     private val SECRET_EXCLUDE = listOf(
         "root/.local/share/opencode/auth.json", "root/.config/opencode/opencode.jsonc",
@@ -92,15 +92,26 @@ object Backup {
         arr.toString()
     }.getOrDefault("[]")
 
-    /** The config with every apiKey and Authorization header emptied, recursively. */
+    /**
+     * The config with every secret emptied, recursively: apiKey and Authorization, every value under
+     * an MCP entry's `environment` and `headers` (that is where catalog tokens live), and any key
+     * that names a token, secret, password or key. A backup without keys must not carry them.
+     */
     private fun strippedConfig(text: String): String {
-        fun walk(o: Any?): Any? = when (o) {
+        val secretKey = Regex("(?i)(api[_-]?key|token|secret|password|passwd|credential|private[_-]?key)")
+        fun walk(o: Any?, underSecretMap: Boolean = false): Any? = when (o) {
             is JSONObject -> JSONObject().also { out ->
                 o.keys().forEach { k ->
-                    out.put(k, if (k == "apiKey" || k.equals("authorization", true)) "" else walk(o.opt(k)))
+                    val v = o.opt(k)
+                    out.put(k, when {
+                        underSecretMap && v is String -> ""
+                        k == "apiKey" || k.equals("authorization", true) -> ""
+                        secretKey.containsMatchIn(k) && v is String -> ""
+                        else -> walk(v, k == "environment" || k == "headers")
+                    })
                 }
             }
-            is JSONArray -> JSONArray().also { out -> for (i in 0 until o.length()) out.put(walk(o.opt(i))) }
+            is JSONArray -> JSONArray().also { out -> for (i in 0 until o.length()) out.put(walk(o.opt(i), underSecretMap)) }
             else -> o
         }
         return (walk(JSONObject(text)) as JSONObject).toString(2)

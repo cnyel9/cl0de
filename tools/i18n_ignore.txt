@@ -13,6 +13,7 @@ file:com/cl0de/app/ui/theme/Theme.kt
 # tool descriptions and results go to the agent; the titles and first sentences shown in Phone tools are in the
 # dictionaries by hand, so check them there when a tool is added
 file:com/cl0de/app/data/PhoneBridge.kt
+file:com/cl0de/app/data/PreviewShot.kt
 # names: brands, products, languages in their own language, files
 Ollama
 Copilot
@@ -292,3 +293,20 @@ ETag
 Checksum mismatch
 No space
 Downloading
+
+# 0.1.2 test: names, commands shown as-is, version label, git author
+cl0de checkpoint
+0.1.2 test
+Codex
+Claude Code
+Antigravity
+Fetch
+Sequential Thinking
+GitHub (read-only)
+curl -fsSL https://chatgpt.com/codex/install.sh | sh
+codex login --device-auth
+codex --sandbox danger-full-access --ask-for-approval on-request
+curl -fsSL https://claude.ai/install.sh | bash
+claude auth login
+curl -fsSL https://antigravity.google/cli/install.sh | bash
+agy login --no-browser

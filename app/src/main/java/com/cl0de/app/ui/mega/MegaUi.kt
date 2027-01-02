@@ -106,7 +106,17 @@ fun PlanetCanvas(planet: Planet, geom: MegaGeom, modifier: Modifier = Modifier, 
         if (bmp?.width != cols || bmp?.height != rows) bmp = android.graphics.Bitmap.createBitmap(cols, rows, android.graphics.Bitmap.Config.ARGB_8888)
     }
     val motion = com.cl0de.app.ui.theme.rememberMotionEnabled()
-    LaunchedEffect(planet, motion) {
+    LaunchedEffect(planet, motion, size) {
+        if (!motion) {
+            // one still frame, then nothing: a planet that redraws forever is the opposite of light
+            val b = bmp
+            if (b != null && planet.w == b.width && planet.h == b.height) {
+                planet.render(System.currentTimeMillis(), showPlanet)
+                b.setPixels(planet.buf, 0, planet.w, 0, 0, planet.w, planet.h)
+                frame = System.nanoTime()
+            }
+            return@LaunchedEffect
+        }
         var last = 0L
         while (true) {
             withFrameNanos { now ->
@@ -165,10 +175,11 @@ fun MegaScene(id: String, chat: Chat, topPad: Dp, bottomPad: Dp) {
     val run = MegaSearch.runs[id] ?: return
     val sites by remember(chat) { derivedStateOf { MegaSearch.sites(chat, run.started) } }
     val planet = rememberMegaPlanet(id, sites, live = true)
-    val showPlanet = Graph.prefs.megaAnim != "off"
+    val showPlanet = Graph.prefs.megaAnim != "off" && !Graph.prefs.lightMode
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val g = megaGeom(maxWidth, maxHeight, topPad, bottomPad)
-        PlanetCanvas(planet, g, showPlanet = showPlanet)
+        // light mode: the canvas is not even mounted, so no frame loop runs behind the list
+        if (!Graph.prefs.lightMode) PlanetCanvas(planet, g, showPlanet = showPlanet)
         // tap the sky to skip the flight
         Box(Modifier.fillMaxSize().tap(scale = 1f, enabled = !planet.introDone) { planet.skipIntro() })
         MegaHud(id, chat, run, Modifier.padding(top = topPad, start = 20.dp, end = 20.dp))
@@ -197,7 +208,7 @@ fun MegaBackdrop(id: String, chat: Chat, topPad: Dp, bottomPad: Dp, onBand: (Dp)
     val run = MegaSearch.run(id) ?: return
     val sites by remember(chat) { derivedStateOf { MegaSearch.sites(chat, run.started) } }
     val planet = rememberMegaPlanet(id, sites, live = false)
-    if (Graph.prefs.megaAnim == "off") { onBand(0.dp); return }
+    if (Graph.prefs.megaAnim == "off" || Graph.prefs.lightMode) { onBand(0.dp); return }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val g = megaGeom(maxWidth, maxHeight, topPad, bottomPad)
         LaunchedEffect(g.cy, g.r) { onBand(if (g.listWidth != null) 0.dp else g.cy + g.r * 0.1f - topPad) }

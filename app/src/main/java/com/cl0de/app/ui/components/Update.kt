@@ -106,7 +106,7 @@ fun UpdateHost() {
             )
             Spacer(Modifier.height(6.dp))
             Txt(
-                if (r != null) "v${Updater.current}  →  ${r.name.removePrefix("v").let { "v$it" }}"
+                if (r != null) "v${Updater.current}  →  ${Updater.versionLabel(r.tag)}"
                 else if (st is State.Failed) "You have v${Updater.current}. GitHub didn't answer, so it's not known yet if there is a newer one."
                 else "v${Updater.current} is the newest version on GitHub.",
                 size = 15.sp, color = c.textDim,
@@ -170,7 +170,7 @@ private fun UpdateBar(r: com.cl0de.app.data.Updater.Release, onOpen: () -> Unit)
         ) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(c.accent))
             Spacer(Modifier.width(10.dp))
-            Txt("${r.name.removePrefix("v").let { "v$it" }} is out", size = 14.sp) // i18n-ignore
+            Txt("${Updater.versionLabel(r.tag)} is out", size = 14.sp) // i18n-ignore
             Spacer(Modifier.width(10.dp))
             Txt("Update", size = 14.sp, color = c.accent, weight = FontWeight.Medium)
         }

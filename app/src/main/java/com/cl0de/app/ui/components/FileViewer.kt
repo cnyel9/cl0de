@@ -207,6 +207,10 @@ fun FileViewerHost() {
                     loaded?.let { Txt(typeLabel(it) + "  " + OutFiles.human(it.file.length()), size = 12.sp, color = if (dark) Color.White.copy(alpha = 0.6f) else c.textDim, maxLines = 1) }
                 }
                 if (loaded != null) {
+                    // a local text file can be edited in place; remote and message copies stay read-only
+                    val guest = (s as? ViewSrc.Local)?.let { Graph.paths.guest(it.file) }
+                    if (guest != null && loaded.kind in setOf(Kind.Text, Kind.Markdown, Kind.Html, Kind.Csv) && loaded.file.length() <= 512 * 1024)
+                        IconBtn(Ic.Edit, { FileView.src = null; Graph.chats.openRequest.value = "route:editor:$guest" }, tint = tint, iconSize = 21.dp)
                     IconBtn(Ic.Share, { OutFiles.share(ctx, loaded.file) }, tint = tint, iconSize = 21.dp)
                     SaveBtn(loaded.file, size = 44.dp, iconSize = 21.dp, tint = tint)
                 }

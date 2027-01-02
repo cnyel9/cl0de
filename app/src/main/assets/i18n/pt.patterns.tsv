@@ -236,3 +236,14 @@ Download stopped\. (.+) MB is saved, continue to carry on from there\.	Download 
 The download servers are having trouble\. (.+) MB is saved, continue again in a little while\.	Os servidores de download estão com problema. $1 MB já salvos, continue de novo daqui a pouco.
 The connection dropped during the download\. (.+) MB is saved, continue to carry on from there, not from the start\.	A conexão caiu durante o download. $1 MB já salvos, continue para seguir dali, não do início.
 Go on with Deep (.+), chat only	Continuar com o Deep $1, só chat
+This one needs (.+) first.	Este precisa de $1 primeiro.
+Downloading (.+)…	Baixando $1…
+(.+) could not be downloaded. Nothing was added.	Não foi possível baixar $1. Nada foi adicionado.
+(.+) was added but did not connect. Its switch in the list can try again.	$1 foi adicionado, mas não conectou. O interruptor dele na lista pode tentar de novo.
+(.+) was added, but the server has not confirmed the connection yet. Check its status in the list.	$1 foi adicionado, mas o servidor ainda não confirmou a conexão. Veja o status na lista.
+The local environment could not start on this phone: (.+). This is usually a limit of the phone or Android, not the connection. Tap for the log and the choices.	O ambiente local não conseguiu iniciar neste celular: $1. Geralmente é um limite do celular ou do Android, não da conexão. Toque para ver o log e as opções.
+The local server could not start after (.+) tries \(last: code (.+)\)\. The automatic repairs are used up. This is usually a limit of the phone or Android, not the connection. Tap for the log, compatibility mode and trying again by hand.	O servidor local não conseguiu iniciar depois de $1 tentativas (última: código $2). Os reparos automáticos acabaram. Geralmente é um limite do celular ou do Android, não da conexão. Toque para ver o log, o modo de compatibilidade e tentar manualmente.
+Server stopped \(code (.+), try (.+)\)\. Restarting…	Servidor parou (código $1, tentativa $2). Reiniciando…
+(.+) is installed. Sign in next.	$1 está instalado. Entre a seguir.
+The kit did not install \(exit (.+)\)\. Check the connection and free space.	O kit não instalou (exit $1). Verifique a conexão e o espaço livre.
+Built: (.+)	Compilado: $1
