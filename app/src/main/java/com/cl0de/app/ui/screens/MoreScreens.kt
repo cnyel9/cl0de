@@ -200,6 +200,35 @@ fun ConnectorsScreen(nav: Nav) {
     }
 }
 
+/** Add a connector by hand: a name plus an MCP server URL, or the command that starts a local one. */
+@Composable
+private fun AddConnectorDialog(onDone: () -> Unit) {
+    val c = Oc.c
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var target by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    OcDialog("Add connector", { if (!busy) onDone() }, if (busy) "Adding…" else "Add", {
+        if (!busy) {
+            busy = true; error = null
+            scope.launch {
+                val err = runCatching { com.cl0de.app.data.McpCatalog.addCustom(name, target) }
+                    .getOrElse { it.message ?: "It could not be added." }
+                busy = false
+                if (err == null) onDone() else error = err
+            }
+        }
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Txt("Paste an MCP server URL, or the command that starts a local one, for example npx -y some-mcp-server. A local command runs inside this phone's Ubuntu with the agent's access, so only add servers you trust.", size = 14.sp, color = c.textDim, lineHeight = 20.sp)
+            OcTextField(name, { name = it }, placeholder = "Name")
+            OcTextField(target, { target = it }, placeholder = "https://… or a command", mono = true)
+            error?.let { Txt(it, size = 14.sp, color = c.warn, lineHeight = 20.sp) }
+        }
+    }
+}
+
 // ---------- Local server ----------
 
 @Composable

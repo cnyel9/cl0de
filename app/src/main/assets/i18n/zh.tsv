@@ -2824,3 +2824,8 @@ Codex, Claude Code, Antigravity with your own accounts	Codex、Claude Code、Ant
 Plain Java or a web wrapper, built on this phone	普通 Java 或网页封装，在这部手机上构建
 Light mode	轻量模式
 Turns off animation and effects for a slow phone. The server and agent stay the same	为慢手机关闭动画和效果。服务器和代理保持不变
+Give the connector a name first.	先给连接器起个名字。
+A connector with that name is already installed.	同名连接器已安装。
+Paste the server URL or the command that starts it.	粘贴服务器 URL 或启动它的命令。
+It could not be added.	无法添加。
+Paste an MCP server URL, or the command that starts a local one, for example npx -y some-mcp-server. A local command runs inside this phone's Ubuntu with the agent's access, so only add servers you trust.	粘贴 MCP 服务器 URL，或启动本地服务器的命令，例如 npx -y some-mcp-server。本地命令会在此手机的 Ubuntu 中以智能体的权限运行，因此只添加你信任的服务器。

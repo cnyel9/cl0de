@@ -643,7 +643,7 @@ class RuntimeController(
         when (state.value) {
             is RuntimeState.Running, is RuntimeState.Starting, is RuntimeState.Crashed -> {
                 val p = process
-                if (p == null) startServer() else { planned = true; state.value = RuntimeState.Starting; kill(p) }
+                if (p == null) startServer() else { planned = true; state.value = RuntimeState.Starting(); kill(p) }
             }
             is RuntimeState.Stopped -> startServer()
             else -> Unit // NotInstalled / Installing / InstallFailed: the setup screen owns those

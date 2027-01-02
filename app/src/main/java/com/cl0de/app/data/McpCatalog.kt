@@ -180,6 +180,34 @@ object McpCatalog {
         return "${e.title} was added, but the server has not confirmed the connection yet. Check its status in the list."
     }
 
+    /**
+     * Add a connector the user typed: an https URL becomes a remote server, anything else is a
+     * local command split on spaces. Written while chats are quiet, then connected and verified
+     * against the status the server itself reports. Null on success, else the reason.
+     */
+    suspend fun addCustom(name: String, target: String): String? {
+        val id = name.trim().lowercase().replace(Regex("[^a-z0-9_-]+"), "-").trim('-')
+        if (id.isEmpty()) return "Give the connector a name first."
+        if (id in installed()) return "A connector with that name is already installed."
+        val t = target.trim()
+        if (t.isEmpty()) return "Paste the server URL or the command that starts it."
+        val cfg = if (t.startsWith("https://") || t.startsWith("http://")) remote(t)
+            else local(t.split(Regex("\\s+")).filter { it.isNotEmpty() })
+        if (!Graph.api.patchWhenQuiet(buildJsonObject { putJsonObject("mcp") { put(id, cfg) } }))
+            return "The chats stayed busy, so nothing was written. Try again when the reply is done."
+        runCatching { Graph.api.mcpConnect(id) }
+        repeat(30) {
+            val st = runCatching { Graph.api.mcpStatus()[id] as? JsonObject }.getOrNull()
+            when (st?.get("status")?.let { (it as? JsonPrimitive)?.content }) {
+                "connected" -> return null
+                "failed", "error" -> return st["error"]?.let { (it as? JsonPrimitive)?.content }
+                    ?: "It was added but did not connect. Its switch in the list can try again."
+            }
+            delay(1_000)
+        }
+        return "It was added, but the server has not confirmed the connection yet. Check its status in the list."
+    }
+
     /** The switch writes `enabled` into the config too, so off stays off across a server restart. */
     suspend fun setEnabled(name: String, on: Boolean) {
         Graph.api.patchWhenQuiet(buildJsonObject {
