@@ -16,6 +16,7 @@ class ProotCommand(private val paths: RuntimePaths, private val prefs: Prefs) {
     /** [guestArgv] runs inside the rootfs under `env -i` with a clean environment. */
     fun build(guestArgv: List<String>, cwd: String = "/root", extraEnv: Map<String, String> = emptyMap()): List<String> {
         Dns.reassert(paths)
+        prepareGroups()
         prepareFakeProc()
         val cmd = mutableListOf(
             paths.proot.path,
@@ -73,6 +74,33 @@ class ProotCommand(private val paths: RuntimePaths, private val prefs: Prefs) {
         val name = (if (min < 0) "-" else "+") + "%02d".format(abs / 60) + if (abs % 60 != 0) "%02d".format(abs % 60) else ""
         val posix = (if (min > 0) "-" else "") + "${abs / 60}" + if (abs % 60 != 0) ":%02d".format(abs % 60) else ""
         return "<$name>$posix"
+    }
+
+    /**
+     * The app process carries Android supplementary group ids (3003, 9997, the app's own, ...) that
+     * the guest Ubuntu has no names for, so every login shell opened with a wall of
+     * "groups: cannot find name for group ID ...". Give each of those ids a name in the guest
+     * /etc/group once; existing entries are left alone and a failure here never blocks a spawn.
+     */
+    private fun prepareGroups() {
+        runCatching {
+            val f = paths.host("/etc/group")
+            if (f.parentFile?.exists() != true || !f.isFile) return
+            val gids = File("/proc/self/status").readLines()
+                .firstOrNull { it.startsWith("Groups:") }
+                ?.removePrefix("Groups:")?.trim()?.split(Regex("\\s+"))
+                ?.mapNotNull { it.toIntOrNull() }?.filter { it > 0 }?.distinct().orEmpty()
+            if (gids.isEmpty()) return
+            val text = f.readText()
+            val known = text.lineSequence().mapNotNull { it.split(":").getOrNull(2)?.toIntOrNull() }.toSet()
+            val missing = gids.filter { it !in known }
+            if (missing.isEmpty()) return
+            val add = missing.joinToString("") { "android_$it:x:$it:\n" }
+            val tmp = File(f.parentFile, "group.cl0de-new")
+            tmp.delete()
+            tmp.writeText(text + if (text.isEmpty() || text.endsWith("\n")) add else "\n" + add)
+            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        }
     }
 
     /** Android hides /proc/stat and others from apps; Bun/Node read them, so we provide our own. */

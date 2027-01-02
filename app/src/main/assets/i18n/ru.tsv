@@ -2684,3 +2684,14 @@ Checking the backup file	Проверка файла резервной копи
 Android could not open that file. Nothing was changed.	Android не смог открыть этот файл. Ничего не изменено.
 Restoring chats, memory, skills and projects	Восстановление чатов, памяти, навыков и проектов
 This file is not a Cl0de backup. Nothing was changed.	Этот файл не является резервной копией Cl0de. Ничего не изменено.
+Offline dictation with TinyASR: words appear as you say them, no internet needed. The first tap downloads the Indonesian pack, 29.9 MB, and a dictionary keeps names written your way	Офлайн-диктовка TinyASR: слова появляются, пока вы говорите, интернет не нужен. Первое нажатие скачивает индонезийский пакет 29,9 МБ, а словарь пишет имена по-вашему
+A real terminal	Настоящий терминал
+In the side menu: a full terminal in the phone's Ubuntu, with ESC, CTRL and ALT keys, and buttons to start, restart or stop the OpenCode server	В боковом меню: полноценный терминал в Ubuntu телефона, с клавишами ESC, CTRL и ALT и кнопками запуска, перезапуска и остановки сервера OpenCode
+Backup for a new phone	Резервная копия для нового телефона
+One file with your chats and settings, in two kinds: complete, with a clear warning that it holds your keys, or without keys	Один файл с чатами и настройками, двух видов: полный, с ясным предупреждением, что внутри ваши ключи, или без ключей
+Models step in for each other	Модели подменяют друг друга
+When Deep or a free model runs out or fails, the chat moves to the other by itself and tells you. An expired OpenCode key also heals itself	Когда Deep или бесплатная модель заканчивается или падает, чат сам переходит на другую и сообщает вам. Просроченный ключ OpenCode тоже чинится сам
+Work goes on with the screen off	Работа идёт при выключенном экране
+Long tasks keep running while the phone is locked, and a notification tells you when they finish or need your yes	Долгие задачи идут при заблокированном телефоне, а уведомление скажет, когда они готовы или нужно ваше да
+Smaller and in Indonesian	Меньше и на индонезийском
+The app starts in Indonesian, Deep is the first model on a fresh install, setup downloads resume after a dropped connection, and the APK shrank from 17.5 MB to about 7 MB	Приложение стартует на индонезийском, Deep первая модель при чистой установке, загрузки подготовки продолжаются после обрыва связи, а APK уменьшился с 17,5 МБ до примерно 7 МБ

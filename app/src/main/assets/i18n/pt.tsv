@@ -2684,3 +2684,14 @@ Checking the backup file	Verificando o arquivo de backup
 Android could not open that file. Nothing was changed.	O Android não conseguiu abrir esse arquivo. Nada foi alterado.
 Restoring chats, memory, skills and projects	Restaurando chats, memória, habilidades e projetos
 This file is not a Cl0de backup. Nothing was changed.	Este arquivo não é um backup do Cl0de. Nada foi alterado.
+Offline dictation with TinyASR: words appear as you say them, no internet needed. The first tap downloads the Indonesian pack, 29.9 MB, and a dictionary keeps names written your way	Ditado offline com TinyASR: as palavras aparecem enquanto você fala, sem internet. O primeiro toque baixa o pacote indonésio de 29,9 MB, e um dicionário mantém os nomes do seu jeito
+A real terminal	Um terminal de verdade
+In the side menu: a full terminal in the phone's Ubuntu, with ESC, CTRL and ALT keys, and buttons to start, restart or stop the OpenCode server	No menu lateral: um terminal completo no Ubuntu do celular, com teclas ESC, CTRL e ALT, e botões para iniciar, reiniciar ou parar o servidor OpenCode
+Backup for a new phone	Backup para um celular novo
+One file with your chats and settings, in two kinds: complete, with a clear warning that it holds your keys, or without keys	Um arquivo com suas conversas e configurações, em dois tipos: completo, com um aviso claro de que guarda suas chaves, ou sem chaves
+Models step in for each other	Modelos se substituem
+When Deep or a free model runs out or fails, the chat moves to the other by itself and tells you. An expired OpenCode key also heals itself	Quando o Deep ou um modelo grátis acaba ou falha, a conversa muda sozinha para o outro e avisa você. Uma chave OpenCode vencida também se cura sozinha
+Work goes on with the screen off	O trabalho continua com a tela apagada
+Long tasks keep running while the phone is locked, and a notification tells you when they finish or need your yes	Tarefas longas continuam com o celular bloqueado, e uma notificação avisa quando terminam ou precisam do seu sim
+Smaller and in Indonesian	Menor e em indonésio
+The app starts in Indonesian, Deep is the first model on a fresh install, setup downloads resume after a dropped connection, and the APK shrank from 17.5 MB to about 7 MB	O app começa em indonésio, o Deep é o primeiro modelo numa instalação nova, os downloads da preparação continuam após uma queda de conexão, e o APK caiu de 17,5 MB para cerca de 7 MB

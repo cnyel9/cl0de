@@ -2754,3 +2754,14 @@ Checking the backup file	Memeriksa file backup
 Android could not open that file. Nothing was changed.	Android tidak bisa membuka file itu. Tidak ada yang berubah.
 Restoring chats, memory, skills and projects	Memulihkan chat, memori, skill, dan proyek
 This file is not a Cl0de backup. Nothing was changed.	File ini bukan backup Cl0de. Tidak ada yang berubah.
+Offline dictation with TinyASR: words appear as you say them, no internet needed. The first tap downloads the Indonesian pack, 29.9 MB, and a dictionary keeps names written your way	Dikte offline TinyASR: kata muncul selagi kamu bicara, tanpa internet. Tap pertama mengunduh pack Bahasa Indonesia 29,9 MB, dan kamus menjaga nama tertulis sesuai maumu
+A real terminal	Terminal beneran
+In the side menu: a full terminal in the phone's Ubuntu, with ESC, CTRL and ALT keys, and buttons to start, restart or stop the OpenCode server	Di menu samping: terminal penuh di Ubuntu HP, dengan tombol ESC, CTRL, ALT, dan tombol mulai, mulai ulang, atau berhenti server OpenCode
+Backup for a new phone	Backup buat HP baru
+One file with your chats and settings, in two kinds: complete, with a clear warning that it holds your keys, or without keys	Satu file berisi chat dan pengaturanmu, dua pilihan: lengkap dengan peringatan jelas bahwa file berisi kuncimu, atau tanpa kunci
+Models step in for each other	Model saling menggantikan
+When Deep or a free model runs out or fails, the chat moves to the other by itself and tells you. An expired OpenCode key also heals itself	Kalau Deep atau model free habis atau gagal, chat pindah sendiri ke yang lain dan memberitahumu. Kunci OpenCode kedaluwarsa juga sembuh sendiri
+Work goes on with the screen off	Kerja lanjut layar mati
+Long tasks keep running while the phone is locked, and a notification tells you when they finish or need your yes	Tugas panjang tetap jalan saat HP dikunci, notifikasi memberitahu saat selesai atau butuh izinmu
+Smaller and in Indonesian	Lebih kecil dan Bahasa Indonesia
+The app starts in Indonesian, Deep is the first model on a fresh install, setup downloads resume after a dropped connection, and the APK shrank from 17.5 MB to about 7 MB	Aplikasi mulai Bahasa Indonesia, Deep model pertama pasang baru, unduhan penyiapan lanjut sesudah koneksi putus, dan APK susut dari 17,5 MB jadi sekitar 7 MB

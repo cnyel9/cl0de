@@ -2684,3 +2684,14 @@ Checking the backup file	正在检查备份文件
 Android could not open that file. Nothing was changed.	Android 无法打开该文件。未做任何更改。
 Restoring chats, memory, skills and projects	正在恢复聊天、记忆、技能和项目
 This file is not a Cl0de backup. Nothing was changed.	此文件不是 Cl0de 备份。未做任何更改。
+Offline dictation with TinyASR: words appear as you say them, no internet needed. The first tap downloads the Indonesian pack, 29.9 MB, and a dictionary keeps names written your way	TinyASR 离线听写：边说边出字，不需要网络。第一次点按会下载 29.9 MB 的印尼语包，词典让名字按你的写法出现
+A real terminal	真正的终端
+In the side menu: a full terminal in the phone's Ubuntu, with ESC, CTRL and ALT keys, and buttons to start, restart or stop the OpenCode server	在侧边菜单里：手机 Ubuntu 中的完整终端，有 ESC、CTRL、ALT 键，还有启动、重启、停止 OpenCode 服务器的按钮
+Backup for a new phone	为新手机备份
+One file with your chats and settings, in two kinds: complete, with a clear warning that it holds your keys, or without keys	一个文件装下聊天和设置，两种：完整版，明确警告里面有你的密钥；或不带密钥版
+Models step in for each other	模型互相接替
+When Deep or a free model runs out or fails, the chat moves to the other by itself and tells you. An expired OpenCode key also heals itself	Deep 或免费模型用完或失败时，聊天自动换到另一个并告诉你。过期的 OpenCode 密钥也会自己修复
+Work goes on with the screen off	息屏也能继续工作
+Long tasks keep running while the phone is locked, and a notification tells you when they finish or need your yes	手机锁屏时长时间任务继续运行，完成或需要你确认时会发通知
+Smaller and in Indonesian	更小，默认印尼语
+The app starts in Indonesian, Deep is the first model on a fresh install, setup downloads resume after a dropped connection, and the APK shrank from 17.5 MB to about 7 MB	应用默认印尼语，全新安装时 Deep 是第一个模型，准备下载断线后可续传，APK 从 17.5 MB 缩小到约 7 MB
